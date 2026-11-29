@@ -140,7 +140,8 @@ const cfg = {
     dtdlink_interfaces: "\tlist network 'dtdlink'",
     vpn_interfaces: "",
     ntp_enabled: "0",
-    wan_masq: "1"
+    wan_masq: "1",
+    firewall_includes: ""
 };
 
 // Track the changes so we can make better decissions about what to restart/reboot
@@ -526,6 +527,11 @@ if (fs.access("/etc/config.mesh/xlink")) {
     );
 }
 
+// Read firewall rules directory
+for (let file in sort(fs.glob("/etc/config.mesh/firewall.d/*.fw"))) {
+    cfg.firewall_includes += expandVars(fs.readfile(file)) + "\n";
+}
+
 // NTP
 if (cm.get("aredn", "@ntp[0]", "period") == "continually") {
     cfg.ntp_enabled = "1";
@@ -543,7 +549,7 @@ fs.mkdir("/tmp/new_config");
 const md = fs.opendir("/etc/config.mesh");
 if (md) {
     for (let bfile = md.read(); bfile; bfile = md.read()) {
-        if (bfile == "xlink" || bfile == "firewall.user") {
+        if (bfile == "xlink" || bfile == "firewall.user" || bfile == "firewall.d") {
             // Don't copy these
         }
         else {
