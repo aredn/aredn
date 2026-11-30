@@ -120,6 +120,9 @@ if (request.env.REQUEST_METHOD === "PUT") {
                 if (k[i] === "port_wan_vlan") {
                     nets.wan.vlan = int(request.args[k[i]] || 0);
                 }
+                if (k[i] === "port_lan_vlan") {
+                    nets.lan.vlan = int(request.args[k[i]] || 0);
+                }
                 else {
                     const ptp = split(k[i], "_");
                     const net = nets[ptp[1]];
@@ -170,6 +173,7 @@ if (request.env.REQUEST_METHOD === "DELETE") {
 let haveports = false;
 const havexlinks = hardware.supportsFeature("xlink");
 let wan_vlan = 0;
+let lan_vlan = 0;
 const ports = hardware.getEthernetPorts();
 if (length(ports) > 1) {
     haveports = true;
@@ -189,6 +193,7 @@ if (length(ports) > 1) {
         ports[i] = v;
     }
     wan_vlan = wan.vlan;
+    lan_vlan = lan.vlan;
 }
 const xlinks = [];
 uciMesh.foreach("xlink", "interface", x => {
@@ -216,77 +221,77 @@ if (length(radio) > 0 && (radio[0].mode.mode === radios.RADIO_WAN || (length(rad
     {{_R("dialog-header", "XLinks")}}
     {% } %}
     <div>
-        {% if (haveports) { %}
-        <div class="ports">
-            <div>
-                <table>
-                    <thead>
-                        <tr>
-                            <td></td>
-                            {%
-                                for (let i = 0; i < length(ports); i++) {
-                                    const p = ports[i];
-                                    print(`<td ${p.info.active ? 'class="active"' : ''}><div>${p.display}</div></td>`);
-                                }
-                            %}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td><div>dtd</div><div>vlan: 2</div></td>
-                            {%
-                                for (let i = 0; i < length(ports); i++) {
-                                    const p = ports[i];
-                                    print(`<td><input hx-put="${request.env.REQUEST_URI}" type="checkbox" name="port_dtdlink_${p.name}" ${p.dtdlink ? "checked" : ""} hx-vals='js:{port_dtdlink_${p.name}:htmx.find("[name=port_dtdlink_${p.name}]").checked ? "on" : "off"}'></td>`);
-                                }
-                            %}
-                        </tr>
-                        <tr>
-                            <td><div>lan</div><div>vlan: untagged</div></td>
-                            {%
-                                for (let i = 0; i < length(ports); i++) {
-                                    const p = ports[i];
-                                    print(`<td><input hx-put="${request.env.REQUEST_URI}" type="checkbox" name="port_lan_${p.name}" ${p.lan ? "checked" : ""} hx-vals='js:{port_lan_${p.name}:htmx.find("[name=port_lan_${p.name}]").checked ? "on" : "off"}'></td>`);
-                                }
-                            %}
-                        </tr>
-                        {% if (!wifiwan) { %}
-                        <tr>
-                            <td><div>wan</div><div>vlan: <input hx-put="{{request.env.REQUEST_URI}}" type="text" name="port_wan_vlan" hx-include=".ports [name^='port_wan_']" size="5" placeholder="untagged" pattern="([5-9]|[1-9][0-9]{1,2}|[1-3][0-9]{3}|40[0-8][0-9]|409[0-4])" value="{{wan_vlan != 0 ? wan_vlan : ''}}"></div></td>
-                            {%
-                                for (let i = 0; i < length(ports); i++) {
-                                    const p = ports[i];
-                                    print(`<td><input hx-put="${request.env.REQUEST_URI}" type="checkbox" name="port_wan_${p.name}" ${p.wan ? "checked" : ""} hx-include="previous [name='port_wan_vlan']" hx-vals='js:{port_wan_${p.name}:htmx.find("[name=port_wan_${p.name}]").checked ? "on" : "off"}'></td>`);
-                                }
-                            %}
-                        </tr>
-                        {% } %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        {{_H("<p>AREDN nodes have three primary networks; DTD, LAN and WAN (shown above in the left column). You can modify the default assignment
-        of these networks to ports (shown across the top) using the checkboxes at the intersection of a network and a port. You can also choose the
-        VLAN to assign to the WAN network. Networks can be assigned to multiple ports, or no ports.
-        Note that on some devices, ports may have names like <i>WAN</i> or <i>LAN</i>. These are just arbitrary names given by the manufacturer
-        and you are not forced to assign networks of the same name to these ports.
-        <p>Active network ports, where a cable is present and attached to another device, are shown in green.")}}
-        {% } %}
-        {% if (haveports && havexlinks) { %}
-        <hr>
-        {% } %}
-        {% if (havexlinks) { %}
-        <div class="xlinks">
-            <div>
-                <div class="cols">
-                    <div>
-                        <div class="o">XLinks</div>
-                        <div class="m">Inter-device links across non-AREDN networks</div>
-                    </div>
-                    <button class="add">+</button>
+        <form>
+            {% if (haveports) { %}
+            <div class="ports">
+                <div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <td></td>
+                                {%
+                                    for (let i = 0; i < length(ports); i++) {
+                                        const p = ports[i];
+                                        print(`<td ${p.info.active ? 'class="active"' : ''}><div>${p.display}</div></td>`);
+                                    }
+                                %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><div>dtd</div><div>vlan: 2</div></td>
+                                {%
+                                    for (let i = 0; i < length(ports); i++) {
+                                        const p = ports[i];
+                                        print(`<td><input hx-put="${request.env.REQUEST_URI}" type="checkbox" name="port_dtdlink_${p.name}" ${p.dtdlink ? "checked" : ""} hx-vals='js:{port_dtdlink_${p.name}:htmx.find("[name=port_dtdlink_${p.name}]").checked ? "on" : "off"}'></td>`);
+                                    }
+                                %}
+                            </tr>
+                            <tr>
+                                <td><div>lan</div><div>vlan: <input hx-put="{{request.env.REQUEST_URI}}" type="text" name="port_lan_vlan" hx-validate="true" hx-include=".ports [name^='port_lan_']" size="5" placeholder="untagged" pattern="([5-9]|[1-9][0-9]{1,2}|[1-3][0-9]{3}|40[0-8][0-9]|409[0-4])" value="{{lan_vlan != 0 ? lan_vlan : ''}}"></div></td>
+                                {%
+                                    for (let i = 0; i < length(ports); i++) {
+                                        const p = ports[i];
+                                        print(`<td><input hx-put="${request.env.REQUEST_URI}" type="checkbox" name="port_lan_${p.name}" ${p.lan ? "checked" : ""} hx-include="previous [name='port_lan_vlan']" hx-vals='js:{port_lan_${p.name}:htmx.find("[name=port_lan_${p.name}]").checked ? "on" : "off"}'></td>`);
+                                    }
+                                %}
+                            </tr>
+                            {% if (!wifiwan) { %}
+                            <tr>
+                                <td><div>wan</div><div>vlan: <input hx-put="{{request.env.REQUEST_URI}}" type="text" name="port_wan_vlan" hx-validate="true" hx-include=".ports [name^='port_wan_']" size="5" placeholder="untagged" pattern="([5-9]|[1-9][0-9]{1,2}|[1-3][0-9]{3}|40[0-8][0-9]|409[0-4])" value="{{wan_vlan != 0 ? wan_vlan : ''}}"></div></td>
+                                {%
+                                    for (let i = 0; i < length(ports); i++) {
+                                        const p = ports[i];
+                                        print(`<td><input hx-put="${request.env.REQUEST_URI}" type="checkbox" name="port_wan_${p.name}" ${p.wan ? "checked" : ""} hx-include="previous [name='port_wan_vlan']" hx-vals='js:{port_wan_${p.name}:htmx.find("[name=port_wan_${p.name}]").checked ? "on" : "off"}'></td>`);
+                                    }
+                                %}
+                            </tr>
+                            {% } %}
+                        </tbody>
+                    </table>
                 </div>
             </div>
-            <form>
+            {{_H("<p>AREDN nodes have three primary networks; DTD, LAN and WAN (shown above in the left column). You can modify the default assignment
+            of these networks to ports (shown across the top) using the checkboxes at the intersection of a network and a port. You can also choose the
+            VLAN to assign to the WAN network. Networks can be assigned to multiple ports, or no ports.
+            Note that on some devices, ports may have names like <i>WAN</i> or <i>LAN</i>. These are just arbitrary names given by the manufacturer
+            and you are not forced to assign networks of the same name to these ports.
+            <p>Active network ports, where a cable is present and attached to another device, are shown in green.")}}
+            {% } %}
+            {% if (haveports && havexlinks) { %}
+            <hr>
+            {% } %}
+            {% if (havexlinks) { %}
+            <div class="xlinks">
+                <div>
+                    <div class="cols">
+                        <div>
+                            <div class="o">XLinks</div>
+                            <div class="m">Inter-device links across non-AREDN networks</div>
+                        </div>
+                        <button class="add">+</button>
+                    </div>
+                </div>
                 <div id="xlink-list">
                     <div class="xlink-label adr">
                         <div>
@@ -304,8 +309,8 @@ if (length(radio) > 0 && (radio[0].mode.mode === radios.RADIO_WAN || (length(rad
                     %}
                         <div class="xlink adr" data-name="{{x.name}}">
                             <div>
-                                <input name="vlan" type="text" size="5" required pattern="([5-9]|[1-9][0-9]{1,2}|[1-3][0-9]{3}|40[0-8][0-9]|409[0-4])" placeholder="VLan" value="{{x.vlan}}">
-                                <input name="cost" type="text" size="4" pattern="([0-9]|[1-9][0-9]{1,3})" placeholder="{{defxcost}}" value="{{x.cost}}">
+                                <input name="vlan" type="text" size="5" required hx-validate="true" pattern="([5-9]|[1-9][0-9]{1,2}|[1-3][0-9]{3}|40[0-8][0-9]|409[0-4])" placeholder="VLan" value="{{x.vlan}}">
+                                <input name="cost" type="text" size="4" hx-validate="true" pattern="([0-9]|[1-9][0-9]{1,3})" placeholder="{{defxcost}}" value="{{x.cost}}">
                                 <input name="note" type="text"  placeholder="Note" value="{{x.note}}">
                                 {% if (haveports) { %}
                                 <select name="port">
@@ -322,12 +327,12 @@ if (length(radio) > 0 && (radio[0].mode.mode === radios.RADIO_WAN || (length(rad
                         </div>
                     {% } %}
                 </div>
-            </form>
-        </div>
-        {{_H("<p>XLinks provide a way of routing AREDN traffic across external non-AREDN networks. Each is created with a specific VLAN,
-        a cost of how likely to link is to be used, and port (on multi-port devices). Think of xlinks as extra dtds between devices.
-        How xlink traffic is routed once it leaves the node is dependent on the non-AREDN network, which allows for the greatest flexibility.")}}
-        {% } %}
+            </div>
+            {{_H("<p>XLinks provide a way of routing AREDN traffic across external non-AREDN networks. Each is created with a specific VLAN,
+            a cost of how likely to link is to be used, and port (on multi-port devices). Think of xlinks as extra dtds between devices.
+            How xlink traffic is routed once it leaves the node is dependent on the non-AREDN network, which allows for the greatest flexibility.")}}
+            {% } %}
+        </form>
     </div>
     {{_R("dialog-footer")}}
     <script>
@@ -341,8 +346,40 @@ if (length(radio) > 0 && (radio[0].mode.mode === radios.RADIO_WAN || (length(rad
                 values: { xlinks: JSON.stringify(xlinks) }
             });
         }
+        function validateOnChange(e) {
+            const vlans = {};
+            const xvlans = [ ...htmx.findAll("#xlink-list .xlink input[name=vlan]"),
+                htmx.find("#ctrl-modal .ports input[name=port_lan_vlan]"),
+                htmx.find("#ctrl-modal .ports input[name=port_wan_vlan]") ];
+            if (e) {
+                const idx = xvlans.indexOf(e.target);
+                if (idx == -1) {
+                    return;
+                }
+                xvlans.splice(idx, 1);
+                xvlans.push(e.target);
+            }
+            for (let i = 0; i < xvlans.length; i++) {
+                const vlan = xvlans[i].value;
+                if (vlan in vlans) {
+                    if (xvlans[i].checkValidity()) {
+                        xvlans[i].setCustomValidity("invalid vlan");
+                    }
+                }
+                else {
+                    vlans[vlan] = true;
+                    if (!xvlans[i].checkValidity()) {
+                        xvlans[i].setCustomValidity("");
+                        if (!e || xvlans[i] != e.target) {
+                            const target = xvlans[i];
+                            setTimeout(_ => htmx.trigger(target, "change"), 0);
+                        }
+                    }
+                }
+            }
+        }
         htmx.on("#ctrl-modal .dialog #xlink-list", "change", event => {
-            if (!htmx.closest(htmx.find("#ctrl-modal .dialog #xlink-list"), "form").checkValidity()) {
+            if (!htmx.find("#ctrl-modal .dialog form").checkValidity()) {
                 return;
             }
             const target = htmx.closest(event.target, "[data-name]");
@@ -363,6 +400,7 @@ if (length(radio) > 0 && (radio[0].mode.mode === radios.RADIO_WAN || (length(rad
                 const xlink = xlinks.findIndex(x => x.name == target.dataset.name);
                 htmx.remove(target);
                 xlinks.splice(xlink, 1);
+                validateOnChange(null);
                 update();
             }
         });
@@ -387,7 +425,7 @@ if (length(radio) > 0 && (radio[0].mode.mode === radios.RADIO_WAN || (length(rad
             div.innerHTML = `<div class="xlink adr" data-name="${x.name}">
 <div>
     <input name="vlan" type="text" size="5" required pattern="([5-9]|[1-9][0-9]{1,2}|[1-3][0-9]{3}|40[0-8][0-9]|409[0-4])" placeholder="VLan">
-    <input name="cost" type="text" size="4" pattern="([0-9]|[1-9][0-9]{1,3})" placeholder="{{defxcost}}">
+    <input name="cost" type="text" size="4" hx-validate="true" pattern="([0-9]|[1-9][0-9]{1,3})" placeholder="{{defxcost}}">
     <input name="note" type="text" placeholder="Note">
     {% if (haveports) { %}<select name="port">
     {%
@@ -411,6 +449,7 @@ if (length(radio) > 0 && (radio[0].mode.mode === radios.RADIO_WAN || (length(rad
             });
         }
         htmx.on("#ctrl-modal .dialog .xlinks .add", "click", newXlinkEntry);
+        htmx.on("#ctrl-modal .dialog", "input", validateOnChange);
     })();
     </script>
 </div>
