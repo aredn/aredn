@@ -1,0 +1,16 @@
+{% import * as uci from "uci";
+if (uci.cursor().get("aredn", "@supernode[0]", "enable") == "1") { %}
+
+config rule
+	option src 'dtdlink'
+	option dest_port '53'
+	option proto 'tcp udp'
+	option target 'ACCEPT'
+
+config rule
+	option src 'vpn'
+	option dest_port '53'
+	option proto 'tcp udp'
+	option target 'ACCEPT'
+
+{% } %}
