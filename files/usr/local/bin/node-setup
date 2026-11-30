@@ -528,8 +528,19 @@ if (fs.access("/etc/config.mesh/xlink")) {
 }
 
 // Read firewall rules directory
-for (let file in sort(fs.glob("/etc/config.mesh/firewall.d/*.fw"))) {
-    cfg.firewall_includes += render(loadfile(file, { raw_mode: false })) + "\n";
+for (let file in sort(fs.glob("/etc/config.mesh/firewall.d/*.fw", "/etc/config.mesh/firewall.d/*.nft"))) {
+    const data = trim(render(loadfile(file, { raw_mode: false })));
+    if (data) {
+        if (match(file, /\.nft$/)) {
+            fs.mkdir("/tmp/nft.d");
+            const nft = `/tmp/nft.d/${fs.basename(file)}`;
+            fs.writefile(nft, data + "\n");
+            cfg.firewall_includes += `\nconfig include\n\toption path '${nft}'\n\toption fw4_compatible '1'\n`;
+        }
+        else {
+            cfg.firewall_includes += `\n${data}\n`;
+        }
+    }
 }
 
 // NTP
