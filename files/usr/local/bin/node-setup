@@ -529,7 +529,7 @@ if (fs.access("/etc/config.mesh/xlink")) {
 
 // Read firewall rules directory
 for (let file in sort(fs.glob("/etc/config.mesh/firewall.d/*.fw"))) {
-    cfg.firewall_includes += expandVars(fs.readfile(file)) + "\n";
+    cfg.firewall_includes += render(loadfile(file, { raw_mode: false })) + "\n";
 }
 
 // NTP
