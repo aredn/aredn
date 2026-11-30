@@ -528,7 +528,7 @@ if (fs.access("/etc/config.mesh/xlink")) {
 }
 
 // Read firewall rules directory
-for (let file in sort(fs.glob("/etc/config.mesh/firewall.d/*.fw", "/etc/config.mesh/firewall.d/*.nft"))) {
+for (let file in sort(fs.glob("/etc/firewall.d/*.fw", "/etc/firewall.d/*.nft"))) {
     const data = trim(render(loadfile(file, { raw_mode: false })));
     if (data) {
         if (match(file, /\.nft$/)) {
@@ -560,7 +560,7 @@ fs.mkdir("/tmp/new_config");
 const md = fs.opendir("/etc/config.mesh");
 if (md) {
     for (let bfile = md.read(); bfile; bfile = md.read()) {
-        if (bfile == "xlink" || bfile == "firewall.user" || bfile == "firewall.d") {
+        if (bfile == "xlink" || bfile == "firewall.user") {
             // Don't copy these
         }
         else {
