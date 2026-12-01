@@ -112,7 +112,7 @@ switch (uciMesh.get("aredn", "@ntp[0]", "period")) {
         break;
 }
 %}
-<div class="dialog">
+<div class="dialog time">
     {{_R("dialog-header", "Time")}}
     <div class="hideable" data-hideable="{{ntp_mode}}">
         <div class="cols hideable">
@@ -207,31 +207,71 @@ switch (uciMesh.get("aredn", "@ntp[0]", "period")) {
                 <button id="time-from-pc" type="button">Sync</button>
             </div>
         </div>
-        {{_H("Sets the node's clock to this computer's current time after confirmation.")}}
     </div>
     {{_R("dialog-footer")}}
     <script>
     (function(){
     {{_R("open")}}
     const tz = {{sprintf("%J", time_zone_name)}};
-    const hour12 = {{uciMesh.get("aredn", "@time[0]", "military") === "1" ? "false" : "true"}};
-    htmx.on("#time-from-pc", "click", _ => {
-        const epoch = Math.floor(Date.now() / 1000);
-        let when;
+    const nodeEpochMs = {{ time() }} * 1000;
+    const nodeOffset = nodeEpochMs - Date.now();
+    let preview = false;
+    const title = htmx.find("#ctrl-modal .dialog.time .t");
+    const clock = document.createElement("span");
+    clock.className = "time-live";
+    title.appendChild(clock);
+    function zoneName() {
+        const sel = htmx.find('#ctrl-modal select[name="timezone"]');
+        return sel && sel.selectedOptions[0] ? sel.selectedOptions[0].text : tz;
+    }
+    function useHour12() {
+        const box = htmx.find('#ctrl-modal input[name="military"]');
+        return box ? !box.checked : {{uciMesh.get("aredn", "@time[0]", "military") === "1" ? "false" : "true"}};
+    }
+    function formatClock(ms) {
+        const zone = zoneName();
         try {
-            when = new Intl.DateTimeFormat(undefined, { timeZone: tz, dateStyle: "medium", timeStyle: "medium", hour12: hour12 }).format(new Date(epoch * 1000));
+            const when = new Date(ms);
+            const date = new Intl.DateTimeFormat(undefined, { timeZone: zone, month: "short", day: "numeric", year: "numeric" }).format(when);
+            const time = new Intl.DateTimeFormat(undefined, { timeZone: zone, hour: "numeric", minute: "2-digit", second: "2-digit", hour12: useHour12() }).format(when);
+            const abbr = new Intl.DateTimeFormat(undefined, { timeZone: zone, timeZoneName: "short" }).formatToParts(when).find(part => part.type === "timeZoneName").value;
+            return `${date} ${time} (${abbr})`;
         }
         catch (_) {
-            when = new Date(epoch * 1000).toISOString();
+            return new Date(ms).toISOString();
         }
-        if (!confirm(`Set node time to ${when} (${tz})?`)) {
+    }
+    function render() {
+        clock.textContent = formatClock(preview ? Date.now() : Date.now() + nodeOffset);
+    }
+    const timer = setInterval(_ => {
+        if (!clock.isConnected) {
+            clearInterval(timer);
+            return;
+        }
+        render();
+    }, 1000);
+    render();
+    htmx.on("#time-from-pc", "click", _ => {
+        preview = true;
+        render();
+    });
+    htmx.on("#dialog-cancel", "click", _ => {
+        preview = false;
+        clearInterval(timer);
+    });
+    htmx.on("#dialog-done", "click", _ => {
+        clearInterval(timer);
+        if (!preview) {
             return;
         }
         htmx.ajax("PUT", "{{request.env.REQUEST_URI}}", {
-            values: { time_from_pc: epoch },
+            values: { time_from_pc: Math.floor(Date.now() / 1000) },
             swap: "none"
         });
     });
+    htmx.on('#ctrl-modal select[name="timezone"]', "change", render);
+    htmx.on('#ctrl-modal input[name="military"]', "change", render);
     })();
     </script>
 </div>
