@@ -1,6 +1,7 @@
 /*
  * Part of AREDN® -- Used for creating Amateur Radio Emergency Data Networks
  * Copyright (C) 2024,2025 Tim Wilkinson
+ * Time status contributions: mathisono (2026)
  * See Contributors file for additional contributors
  *
  * This program is free software: you can redistribute it and/or modify
@@ -31,7 +32,6 @@
  * version
  */
 
-// GPS status badge support by mathisono (2026), updated for native AREDN GPS.
 import * as fs from "fs";
 import * as socket from "socket";
 

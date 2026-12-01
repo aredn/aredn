@@ -36,7 +36,6 @@ const CONFIG1 = "/etc/config/gpsd";
 const CHANGEMARGIN = 0.0001;
 const TIMESYNC = "/tmp/timesync";
 const LOCSYNC = "/tmp/locsync";
-// GPS status badge support by mathisono (2026). Reload with the native task.
 const gpslock = loadfile("/usr/share/ucode/aredn/gpslock.uc", { raw_mode: true })();
 
 let gps;
