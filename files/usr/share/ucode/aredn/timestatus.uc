@@ -129,7 +129,7 @@ function classify(sync, gps, ntp, now, markerMtime, gpsUpdate)
         else {
             result.lastSync = history(ntp, now);
             result.clockUpdate = result.lastSync ? "One-shot update succeeded" : "Not verified";
-            if (age > 86400) result.clockUpdate += "; old";
+            if (age > 86400 || (result.lastSync && now - ntp.sync_uptime > 86400)) result.clockUpdate += "; old";
         }
         return result;
     }

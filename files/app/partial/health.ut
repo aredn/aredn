@@ -78,24 +78,28 @@
         return type(record?.checked_uptime) === "int" && record.checked_uptime >= 0 &&
             record.checked_uptime <= now && now - record.checked_uptime <= seconds;
     }
-    function verified(record, seconds) {
+    function verified(record) {
         return type(record?.sync_uptime) === "int" && record.sync_uptime >= 0 &&
-            record.sync_uptime <= record.checked_uptime && now - record.sync_uptime <= seconds &&
+            record.sync_uptime <= record.checked_uptime &&
             type(record.sync_epoch) === "int" && record.sync_epoch > 0;
     }
+    function validEndpoint(endpoint) {
+        return type(endpoint) === "string" && length(endpoint) > 0 &&
+            length(endpoint) <= 255 && !match(endpoint, /[\r\n]/);
+    }
     function matchesMarker(record, kind) {
-        return record?.version === 2 && record.kind === kind && type(markerMtime) === "int" &&
-            record.marker_mtime === markerMtime;
+        return record?.version === 2 && record.kind === kind && fresh(record, now) &&
+            type(markerMtime) === "int" && record.marker_mtime === markerMtime;
     }
     // Only endpoint characters are allowed into a public hint attribute.
     function endpointHint(endpoint) {
-        return type(endpoint) === "string" && length(endpoint) && length(endpoint) <= 255 ?
+        return validEndpoint(endpoint) ?
             "; source: " + replace(endpoint, /[^a-zA-Z0-9_.:%\/-]/g, "?") : "";
     }
     const gpsEnabled = uci.get("aredn", "@time[0]", "gps_enable") === "1";
     const gps = gpsEnabled ? readStatus("/tmp/gps-lock.json") : null;
     const gpsstate = !gpsEnabled ? null : gps === null ? "pending" :
-        fresh(gps, gps.discovery === true && gps.state === "error" ? 690 : 90) &&
+        fresh(gps, gps.discovery === true && gps.state === "error" ? 690 : 90) && type(gps.reason) === "string" &&
         (gps.state === "locked" || gps.state === "pending" || gps.state === "error") ? gps.state : "unknown";
     const gpsclass = gpsstate === "unknown" ? "pending" : gpsstate;
     const gpslabel = gpsstate === "locked" ? "LOCK" : gpsstate === "pending" ? "WAIT" :
@@ -111,8 +115,8 @@
         timeHover = "Last source: NTP; current synchronization not verified";
         const ntp = readStatus("/tmp/time-sync-status.json");
         if (matchesMarker(ntp, "ntp")) {
-            if (ntp.mode === "oneshot" && type(ntp.endpoint) === "string" && length(ntp.endpoint) > 0 &&
-                length(ntp.endpoint) <= 255 && fresh(ntp, 86400) && verified(ntp, 86400)) {
+            if (ntp.mode === "oneshot" && validEndpoint(ntp.endpoint) && fresh(ntp, 86400) && verified(ntp) &&
+                now - ntp.sync_uptime <= 86400) {
                 timeClass = "locked";
                 timeHover = "Last one-shot NTP update succeeded" + endpointHint(ntp.endpoint);
             }
@@ -126,16 +130,15 @@
     }
     else if (tmsource === "gps" || tmsource === "network gps" || (!tmsource && gpsEnabled)) {
         const update = tmsource ? readStatus("/tmp/gps-time-sync-status.json") : null;
-        const sameMarker = matchesMarker(update, "gps") && update.source === tmsource;
-        const success = sameMarker && update.outcome === "success" && fresh(update, 690) && verified(update, 690);
+        const sameMarker = matchesMarker(update, "gps") && update.source === tmsource && validEndpoint(update.endpoint);
+        const success = sameMarker && update.outcome === "success" && verified(update);
         if ((sameMarker && update.outcome === "failed") || gpsstate === "error") {
             timeStatus = "ERROR · GPS";
             timeClass = "error";
             timeHover = sameMarker && update.outcome === "failed" ? "GPS clock update failed" : gpsdetail;
         }
         else if (gpsstate === "locked") {
-            const synced = success && type(update.endpoint) === "string" && length(update.endpoint) > 0 &&
-                update.endpoint === gps?.source?.endpoint;
+            const synced = success && now - update.sync_uptime <= 690 && update.endpoint === gps?.source?.endpoint;
             timeStatus = synced ? "LOCKED · GPS" : "GPS FIX";
             timeClass = synced ? "locked" : "pending";
             timeHover = synced ? "GPS clock update succeeded; receiver has a fix" + endpointHint(update.endpoint) :
