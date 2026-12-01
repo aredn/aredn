@@ -72,7 +72,9 @@
     const timestatus = require("aredn.timestatus");
     const timeStatus = timestatus.current(gpslock);
     // The full popup explanation repeats this summary; do not append it here.
-    const timeHover = "Clock source: " + timeStatus.clockSource + "; " + timeStatus.note;
+    const timeHover = "Clock source: " + timeStatus.clockSource +
+        (timeStatus.sync === "ntp" && timeStatus.sourceDisplay !== "NTP" ? "; server: " + timeStatus.sourceDisplay : "") +
+        "; " + timeStatus.note;
 %}
 <div class="ctrl" hx-get="status/e/time" hx-target="#ctrl-modal">
     {% if (uci.get("aredn", "@time[0]", "military") === "1") { %}

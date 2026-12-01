@@ -125,6 +125,7 @@ function classify(sync, gps, ntp, now, markerMtime, gpsUpdate)
         result.clockUpdate = "Native marker; details not recorded";
         result.note = "Last source: NTP; synchronization details not recorded";
         result.detail = "The native NTP marker does not establish current synchronization.";
+        result.ntp = { endpoint: "Not recorded", mode: "Not recorded", stratum: "Not recorded", observation: "Not recorded", age: "Not recorded" };
         const valid = validRecord(ntp, "ntp", now) &&
             (ntp.mode === "oneshot" || ntp.mode === "daemon") &&
             type(markerMtime) === "int" && ntp.marker_mtime === markerMtime &&
@@ -178,12 +179,13 @@ function classify(sync, gps, ntp, now, markerMtime, gpsUpdate)
         const currentSuccess = sameMarker && gpsUpdate.outcome === "success" && hasSuccess(gpsUpdate, now);
         const fresh = currentSuccess && now - gpsUpdate.sync_uptime <= 690;
 
-        result.clockSource = nativeGPS ? (sync === "gps" ? "GPS (local)" : "GPS (network)") : "Unknown";
+        result.clockSource = nativeGPS ? "GPS" : "Unknown";
         result.source = nativeGPS && sameMarker ? gpsUpdate.endpoint : result.clockSource;
         result.sourceDisplay = nativeGPS ? "GPS" : "Unknown";
         if (valid && (sameMarker || (!nativeGPS && sameReceiver))) {
             result.lastSync = history(gpsUpdate, now);
         }
+        if (result.lastSync && !nativeGPS) result.lastSync.label = "last recorded GPS synchronization";
         if (currentSuccess) {
             result.clockUpdate = fresh ? "GPS clock update succeeded" : "Last GPS update is old";
         }
