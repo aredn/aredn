@@ -1,0 +1,17 @@
+{%
+import * as uci from "uci";
+import * as fs from "fs";
+
+// Copy the QoS information from the wireguard payload onto the wireguard encrypted
+// packet so we can prioritize the traffic correctly
+
+const prio = [ "cs0", "cs1", "cs2", "cs3", "cs4", "cs5", "cs6", "cs7", "af11", "af12", "af13", "af21", "af22", "af23", "af31", "af32", "af33", "af41", "af42", "af43", "ef" ];
+for (let i = 0; i < length(prio); i++) {
+    const dscp = prio[i];
+    const id = i + 1;
+%}
+nft insert rule inet fw4 mangle_prerouting iifname "wg*" ip dscp {{dscp}} meta mark set mark or {{id}}
+nft insert rule inet fw4 mangle_postrouting meta mark and 0xff == {{id}} ip dscp set {{dscp}}
+{%
+}
+%}

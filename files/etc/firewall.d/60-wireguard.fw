@@ -1,0 +1,32 @@
+{%
+import * as uci from "uci";
+const c = uci.cursor();
+let vtundport = int(c.get("wireguard", "@network[0]", "port") ?? 0);
+if (vtundport == 0) {
+    if (c.get("aredn", "@supernode[0]", "enable") == "1") {
+        vtundport = 6525;
+    }
+    else {
+        vtundport = 5525;
+    }
+}
+const vtundportend = vtundport + 128;
+%}
+
+config rule
+	option src 'wan'
+	option dest_port '{{vtundport}}-{{vtundportend}}'
+	option proto 'udp'
+	option target 'ACCEPT'
+
+config rule
+	option dest 'wifi'
+	option dest_port '{{vtundport}}-{{vtundportend}}'
+	option proto 'udp'
+	option target 'REJECT'
+
+config rule
+	option dest 'dtdlink'
+	option dest_port '{{vtundport}}-{{vtundportend}}'
+	option proto 'udp'
+	option target 'REJECT'
