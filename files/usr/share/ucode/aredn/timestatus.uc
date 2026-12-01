@@ -63,13 +63,6 @@ function ageText(seconds)
     return sprintf("%dd %dh ago", int(seconds / 86400), int(seconds % 86400 / 3600));
 }
 
-function gpsSource(gps)
-{
-    const source = gps?.source;
-    const kind = source?.kind === "local" ? "Local" : source?.kind === "network" ? "Network" : "Unknown";
-    return kind + (source?.endpoint ? " · " + source.endpoint : "");
-}
-
 function validEndpoint(endpoint)
 {
     return type(endpoint) === "string" && length(endpoint) > 0 && length(endpoint) <= 255 && !match(endpoint, /[\r\n]/);
@@ -109,66 +102,41 @@ function classify(sync, gps, ntp, now, markerMtime, gpsUpdate)
 {
     sync = trim(sync || "");
     const result = {
-        state: "pending", label: "STATUS UNKNOWN", sourceDisplay: "Unknown",
-        source: "Unknown", clockSource: "Unknown", clockUpdate: "Not recorded",
-        lastSync: null, ntp: null, gpsAge: validUptime(gps?.checked_uptime, now) ?
-            ageText(now - gps.checked_uptime) : "Not recorded",
-        note: "No verified clock update recorded",
-        detail: "No verified clock update has been recorded."
+        clockSource: "Unknown", clockUpdate: "Not recorded", lastSync: null, ntp: null,
+        gpsAge: validUptime(gps?.checked_uptime, now) ? ageText(now - gps.checked_uptime) : "Not recorded"
     };
-
     if (sync === "ntp") {
         result.clockSource = "NTP";
-        result.sourceDisplay = "NTP";
-        result.source = "NTP";
-        result.label = "LAST SYNC · NTP";
         result.clockUpdate = "Native marker; details not recorded";
-        result.note = "Last source: NTP; synchronization details not recorded";
-        result.detail = "The native NTP marker does not establish current synchronization.";
-        result.ntp = { endpoint: "Not recorded", mode: "Not recorded", stratum: "Not recorded", observation: "Not recorded", age: "Not recorded" };
-        const valid = validRecord(ntp, "ntp", now) &&
-            (ntp.mode === "oneshot" || ntp.mode === "daemon") &&
-            type(markerMtime) === "int" && ntp.marker_mtime === markerMtime &&
-            (ntp.mode === "daemon" ? ntp.endpoint === null : validEndpoint(ntp.endpoint));
-        if (!valid) return result;
+        if (!validRecord(ntp, "ntp", now) || type(markerMtime) !== "int" ||
+            ntp.marker_mtime !== markerMtime ||
+            (ntp.mode !== "oneshot" && ntp.mode !== "daemon") ||
+            (ntp.mode === "daemon" ? ntp.endpoint !== null : !validEndpoint(ntp.endpoint))) return result;
 
         const daemon = ntp.mode === "daemon";
         const age = now - ntp.checked_uptime;
-        const fresh = age <= (daemon ? 900 : 86400);
-        const synchronized = type(ntp.stratum) === "int" && ntp.stratum >= 1 && ntp.stratum < 16;
-        result.source = ntp.endpoint || "Selected peer not exposed by NTP daemon";
-        result.sourceDisplay = ntp.endpoint || "NTP";
         result.ntp = {
             endpoint: ntp.endpoint || "Not reported",
             mode: daemon ? "Continual" : "One-shot",
-            stratum: daemon && type(ntp.stratum) === "int" ? "" + ntp.stratum : "Not reported",
-            observation: stamp(ntp.observed_epoch),
+            stratum: daemon && type(ntp.stratum) === "int" ? "" + ntp.stratum : "-",
             age: ageText(age)
         };
-
         if (daemon) {
-            // A stratum/periodic callback reports daemon state, not a clock update time.
-            result.state = !fresh || ntp.stratum === null ? "pending" : synchronized ? "locked" : "error";
-            result.label = !fresh || ntp.stratum === null ? "LAST SYNC · NTP" :
-                synchronized ? "SYNCED · NTP" : "UNSYNCED · NTP";
-            result.clockUpdate = !fresh ? "Last report is stale" : ntp.stratum === null ? "Not reported" :
-                synchronized ? "Daemon reports synchronized" : "Daemon reports unsynchronized";
-            result.note = result.clockUpdate + "; last observation: " + result.ntp.age;
-            result.detail = "The NTP daemon does not report its selected peer or exact last synchronization time.";
+            result.clockUpdate = age > 900 ? "Last report is stale" : type(ntp.stratum) !== "int" ?
+                "Not reported" : ntp.stratum >= 1 && ntp.stratum < 16 ?
+                    "Daemon reports synchronized" : "Daemon reports unsynchronized";
         }
         else {
             result.lastSync = history(ntp, now);
-            result.state = fresh && result.lastSync ? "locked" : "pending";
             result.clockUpdate = result.lastSync ? "One-shot update succeeded" : "Not verified";
-            if (!fresh) result.clockUpdate += "; old";
-            result.note = result.clockUpdate + (result.lastSync ? "; " + result.lastSync.age : "");
-            result.detail = "A successful one-shot update is not continuous clock synchronization.";
+            if (age > 86400) result.clockUpdate += "; old";
         }
         return result;
     }
-
-    if (sync === "gps" || sync === "network gps" || (!sync && gps)) {
-        const nativeGPS = sync === "gps" || sync === "network gps";
+    const nativeGPS = sync === "gps" || sync === "network gps";
+    if (nativeGPS || (!sync && gps)) {
+        result.clockSource = nativeGPS ? "GPS" : "Unknown";
+        result.clockUpdate = nativeGPS ? "Native marker; update not verified" : "No verified clock update";
         const valid = validRecord(gpsUpdate, "gps", now) &&
             (gpsUpdate.source === "gps" || gpsUpdate.source === "network gps") &&
             validEndpoint(gpsUpdate.endpoint) &&
@@ -176,18 +144,13 @@ function classify(sync, gps, ntp, now, markerMtime, gpsUpdate)
         const sameMarker = valid && nativeGPS && gpsUpdate.source === sync &&
             type(markerMtime) === "int" && gpsUpdate.marker_mtime === markerMtime;
         const sameReceiver = valid && gpsUpdate.endpoint === gps?.source?.endpoint;
-        const currentSuccess = sameMarker && gpsUpdate.outcome === "success" && hasSuccess(gpsUpdate, now);
-        const fresh = currentSuccess && now - gpsUpdate.sync_uptime <= 690;
-
-        result.clockSource = nativeGPS ? "GPS" : "Unknown";
-        result.source = nativeGPS && sameMarker ? gpsUpdate.endpoint : result.clockSource;
-        result.sourceDisplay = nativeGPS ? "GPS" : "Unknown";
         if (valid && (sameMarker || (!nativeGPS && sameReceiver))) {
             result.lastSync = history(gpsUpdate, now);
+            if (result.lastSync && !nativeGPS) result.lastSync.label = "last recorded GPS synchronization";
         }
-        if (result.lastSync && !nativeGPS) result.lastSync.label = "last recorded GPS synchronization";
-        if (currentSuccess) {
-            result.clockUpdate = fresh ? "GPS clock update succeeded" : "Last GPS update is old";
+        if (sameMarker && gpsUpdate.outcome === "success" && result.lastSync) {
+            result.clockUpdate = now - gpsUpdate.sync_uptime <= 690 ?
+                "GPS clock update succeeded" : "Last GPS update is old";
         }
         else if (sameMarker && gpsUpdate.outcome === "failed") {
             result.clockUpdate = "GPS clock update failed";
@@ -195,36 +158,6 @@ function classify(sync, gps, ntp, now, markerMtime, gpsUpdate)
         else if (valid && sameReceiver && gpsUpdate.outcome === "no-time") {
             result.clockUpdate = "No GPS time available";
         }
-        else {
-            result.clockUpdate = nativeGPS ? "Native marker; update not verified" : "No verified clock update";
-        }
-
-        if (sameMarker && gpsUpdate.outcome === "failed") {
-            result.state = "error";
-            result.label = "ERROR · GPS";
-        }
-        else if (gps?.state === "error") {
-            result.state = "error";
-            result.label = "ERROR · GPS";
-        }
-        else if (gps?.state === "pending") {
-            result.label = "WAITING · GPS";
-        }
-        else if (gps?.state === "locked") {
-            result.state = fresh && sameReceiver ? "locked" : "pending";
-            result.label = result.state === "locked" ? "LOCKED · GPS" : "GPS FIX";
-        }
-        else if (nativeGPS) {
-            result.label = currentSuccess ? "LAST SYNC · GPS" : "GPS · UNVERIFIED";
-        }
-        result.note = result.clockUpdate + (gps ? "; " + gps.reason + "; " + gpsSource(gps) : "; receiver health unavailable");
-        result.detail = "GPS receiver lock does not indicate measured system-clock accuracy.";
-        return result;
-    }
-
-    if (sync) {
-        result.note = "Unrecognized time source: " + sync;
-        result.detail = result.note + "; current synchronization is unknown.";
     }
     return result;
 }
@@ -297,4 +230,4 @@ function recordGps(source, endpoint, outcome, files, now, wall)
     });
 }
 
-return { STATUS, GPS_STATUS, classify, current, record, recordGps, gpsSource, escapeHtml, ageText };
+return { STATUS, GPS_STATUS, classify, current, record, recordGps, escapeHtml, ageText };
