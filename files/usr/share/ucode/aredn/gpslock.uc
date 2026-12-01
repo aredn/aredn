@@ -181,9 +181,12 @@ function validate(status, now)
     if (status.checked_uptime > now) {
         return { state: "unknown", reason: "GPS status timestamp is in the future", source: source(status.source?.endpoint) };
     }
-    if (now - status.checked_uptime > 3 * POLL_SECONDS) {
+    // Discovery retries every 600 seconds, unlike active receiver observations.
+    const maxAge = status.discovery === true && status.state === "error" ? 600 + 3 * POLL_SECONDS : 3 * POLL_SECONDS;
+    if (now - status.checked_uptime > maxAge) {
         return { state: "unknown", reason: "GPS status is stale; last report: " + status.reason +
-            sprintf("; observation age: %d seconds", now - status.checked_uptime), source: source(status.source?.endpoint) };
+            sprintf("; observation age: %d seconds", now - status.checked_uptime),
+            checked_uptime: status.checked_uptime, source: source(status.source?.endpoint) };
     }
     // Old/missing metadata must never be presented as an attached receiver.
     status.source = source(status.source?.endpoint);

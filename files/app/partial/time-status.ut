@@ -36,21 +36,25 @@ const gps = uci.get("aredn", "@time[0]", "gps_enable") === "1" ? require("aredn.
 const timestatus = require("aredn.timestatus");
 const status = timestatus.current(gps);
 const items = [
-    { label: "status", value: status.label },
-    { label: "source", value: status.sourceDisplay || status.source },
-    { label: status.report?.label || "last synchronization", value: status.report?.time || "Time not recorded" }
+    { label: "clock source", value: status.clockSource },
+    { label: "last clock update", value: status.clockUpdate },
+    { label: "last synchronization", value: status.lastSync?.time || "Not recorded" },
+    { label: "synchronization age", value: status.lastSync?.age || "Not recorded" }
 ];
-if (status.report) {
-    push(items, { label: "observation age", value: status.report.age });
-    push(items, { label: "NTP update mode", value: status.report.mode });
-    if (status.report.stratum !== null) push(items, { label: "NTP stratum", value: "" + status.report.stratum });
+if (status.ntp) {
+    push(items, { label: "NTP server", value: status.ntp.endpoint });
+    push(items, { label: "NTP update mode", value: status.ntp.mode });
+    if (status.ntp.mode === "Continual") {
+        push(items, { label: "NTP stratum", value: status.ntp.stratum });
+        push(items, { label: "last NTP observation", value: status.ntp.age });
+    }
 }
-if (gps && (status.sync === "gps" || status.sync === "network gps" || !status.sync ||
-    gps.source?.kind === "local" || gps.source?.kind === "network")) {
+if (gps) {
     push(items, { label: "GPS connection", value: gps.source?.kind === "local" ? "Local" :
         gps.source?.kind === "network" ? "Network" : "Unknown" });
     push(items, { label: "GPS receiver", value: gps.source?.endpoint || "Not recorded" });
-    push(items, { label: "GPS receiver status", value: gps.reason });
+    push(items, { label: "receiver status", value: gps.reason });
+    push(items, { label: "last GPS observation", value: status.gpsAge });
 }
 %}
 <div class="cols">

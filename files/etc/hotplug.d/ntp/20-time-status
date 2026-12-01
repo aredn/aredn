@@ -36,7 +36,10 @@ LICENSE
 
 # Observe the existing daemon callback; BusyBox does not expose its selected peer.
 case "$ACTION" in
-    step|stratum|periodic|unsync)
-        /usr/local/bin/aredn-time-status daemon "${stratum:-16}" >/dev/null 2>&1 || :
+    step|stratum|periodic)
+        /usr/local/bin/aredn-time-status daemon "${stratum}" >/dev/null 2>&1 || :
+        ;;
+    unsync)
+        /usr/local/bin/aredn-time-status daemon 16 >/dev/null 2>&1 || :
         ;;
 esac

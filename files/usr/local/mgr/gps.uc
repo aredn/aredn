@@ -53,6 +53,20 @@ function updateStatus(status)
     }
 }
 
+function recordClockUpdate(outcome)
+{
+    // Record the native result only. A status failure must not stop synchronization.
+    try {
+        const timestatus = loadfile("/usr/share/ucode/aredn/timestatus.uc", { raw_mode: true })();
+        if (!timestatus.recordGps(syncid, gps, outcome)) {
+            fs.unlink("/tmp/gps-time-sync-status.json");
+        }
+    }
+    catch (e) {
+        fs.unlink("/tmp/gps-time-sync-status.json");
+    }
+}
+
 function main()
 {
     const c = uci.cursor();
@@ -74,11 +88,15 @@ function main()
     // Update time and date
     if (c.get("aredn", "@time[0]", "gps_enable") == "1") {
         if (j?.time) {
-            system(`/bin/date -u -s '${j.time}' > /dev/null 2>&1`);
+            const result = system(`/bin/date -u -s '${j.time}' > /dev/null 2>&1`);
             fs.writefile(TIMESYNC, syncid);
+            recordClockUpdate(result === 0 ? "success" : "failed");
         }
-        else if (fs.readfile(TIMESYNC) === syncid) {
-            fs.unlink(TIMESYNC);
+        else {
+            if (fs.readfile(TIMESYNC) === syncid) {
+                fs.unlink(TIMESYNC);
+            }
+            recordClockUpdate("no-time");
         }
     }
 
@@ -150,7 +168,7 @@ function find()
     }
     else {
         if (c.get("aredn", "@time[0]", "gps_enable") === "1") {
-            updateStatus({ state: "error", reason: "GPS source not found" });
+            updateStatus({ state: "error", reason: "GPS source not found", discovery: true });
         }
         return waitForTicks(600); // 10 minutes
     }
