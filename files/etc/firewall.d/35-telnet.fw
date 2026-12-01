@@ -1,0 +1,27 @@
+{% import * as uci from "uci"; %}
+
+config rule
+	option src 'wifi'
+	option dest_port '23'
+	option proto 'tcp'
+	option target 'ACCEPT'
+
+config rule
+	option src 'dtdlink'
+	option dest_port '23'
+	option proto 'tcp'
+	option target 'ACCEPT'
+
+config rule
+	option src 'vpn'
+	option dest_port '23'
+	option proto 'tcp'
+	option target 'ACCEPT'
+
+{% if (uci.cursor().get("aredn", "@wan[0]", "telnet_access") != "0") { %}
+config rule
+	option src 'wan'
+	option dest_port '23'
+	option proto 'tcp'
+	option target 'ACCEPT'
+{% } %}

@@ -510,6 +510,9 @@ export function restore(backupFilename)
         if (!fs.writefile("/sysupgrade.tgz", data)) {
             status.error = "Failed to copy configuration file";
         }
+        else {
+            status.filename = "/sysupgrade.tgz";
+        }
     }
     fs.unlink(backupFilename);
     return status;
@@ -612,6 +615,7 @@ export function supportdata(supportdatafilename)
         "/etc/local",
         "/etc/mesh-release",
         "/etc/os-release",
+        "/etc/package_store/catalog.json",
         "/etc/arednlink",
         "/tmp/etc",
         "/tmp/dnsmasq.d",
@@ -628,6 +632,7 @@ export function supportdata(supportdatafilename)
     ];
     const sensitive = [
         "/etc/config/network",
+        "/etc/config/wireguard",
         "/etc/config.mesh/wireguard",
         "/etc/config/wireless",
         "/etc/config.mesh/setup",
