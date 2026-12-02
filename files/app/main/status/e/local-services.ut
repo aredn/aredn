@@ -235,7 +235,7 @@ for (let l = 0; l < length(pts); l++) {
                 <div class="service adr">
                     <div class="cols">
                         <div class="cols">
-                            <input name="name" type="text" placeholder="{{s.link === false ? 'service information' : 'service name'}}" required pattern='[^"|<>]+' value="{{s.name}}">
+                            <input name="name" type="text" placeholder="{{s.link === false ? 'service information' : 'service name'}}" required pattern='[^"\|<>]+' value="{{s.name}}">
                             <div style="flex:0;margin-left:2px">
                                 <select name="type">
                                     <option value="">-</option>
@@ -409,7 +409,7 @@ for (let l = 0; l < length(pts); l++) {
         const hosts = {{hosts}};
         function updateServices()
         {
-            if (!htmx.closest(htmx.find("#local-services"), "form").checkValidity()) {
+            if (!htmx.find("#local-services").closest("form").checkValidity()) {
                 return;
             }
             const services = [];
@@ -440,7 +440,7 @@ for (let l = 0; l < length(pts); l++) {
         }
         function updateAliases()
         {
-            if (!htmx.closest(htmx.find("#host-aliases"), "form").checkValidity()) {
+            if (!htmx.find("#host-aliases").closest("form").checkValidity()) {
                 return;
             }
             const aliases = [];
@@ -458,7 +458,7 @@ for (let l = 0; l < length(pts); l++) {
         }
         function updatePortForwards()
         {
-            if (!htmx.closest(htmx.find("#port-forwards"), "form").checkValidity()) {
+            if (!htmx.find("#port-forwards").closest("form").checkValidity()) {
                 return;
             }
             const ports = [];
@@ -507,7 +507,7 @@ for (let l = 0; l < length(pts); l++) {
                     template = `<div class="service adr">
     <div class="cols">
         <div class="cols">
-            <input name="name" type="text" placeholder="service name" required pattern='[^"|<>]+' value="${t.name}">
+            <input name="name" type="text" placeholder="service name" required pattern='[^"\|<>]+' value="${t.name}">
             <div style="flex:0;margin-left:2px">
                 <select name="type">
                     <option value="">-</option>
@@ -532,7 +532,7 @@ for (let l = 0; l < length(pts); l++) {
                     template = `<div class="service adr">
     <div class="cols">
         <div class="cols">
-            <input name="name" type="text" placeholder="service name" required pattern='[^"|<>]+' value="${t.text || t.name}">
+            <input name="name" type="text" placeholder="service name" required pattern='[^"\|<>]+' value="${t.text || t.name}">
             <div style="flex:0;margin-left:2px">
                 <select name="type">
                     <option value="">-</option>
@@ -558,7 +558,7 @@ for (let l = 0; l < length(pts); l++) {
                     template = `<div class="service adr">
     <div class="cols">
         <div class="cols">
-            <input name="name" type="text" placeholder="service name" required pattern='[^"|<>]+' value="${t.text || t.name}">
+            <input name="name" type="text" placeholder="service name" required pattern='[^"\|<>]+' value="${t.text || t.name}">
             <div style="flex:0;margin-left:2px">
                 <select name="type">
                     <option value="">-</option>
@@ -593,7 +593,7 @@ for (let l = 0; l < length(pts); l++) {
                 refreshHostSelectors();
                 updateServices();
                 htmx.on(fc, "keypress", event => {
-                    if (event.keyCode === 13 && event.target.nodeName == "INPUT" && htmx.closest(event.target, ".service") === htmx.find("#local-services .service")) {
+                    if (event.keyCode === 13 && event.target.nodeName == "INPUT" && event.target.closest(".service") === htmx.find("#local-services .service")) {
                         event.preventDefault();
                         newEntry();
                     }
@@ -605,7 +605,7 @@ for (let l = 0; l < length(pts); l++) {
             const target = event.target;
             if (target.nodeName === "BUTTON") {
                 const service = target.parentNode;
-                htmx.remove(service);
+                service.remove();
                 updateServices();
             }
         });
@@ -638,7 +638,7 @@ for (let l = 0; l < length(pts); l++) {
             refreshHostSelectors();
             updateAliases();
             htmx.on(fc, "keypress", event => {
-                if (event.keyCode === 13 && event.target.nodeName == "INPUT" && htmx.closest(event.target, ".alias") === htmx.find("#host-aliases .alias")) {
+                if (event.keyCode === 13 && event.target.nodeName == "INPUT" && event.target.closest(".alias") === htmx.find("#host-aliases .alias")) {
                     event.preventDefault();
                     newAliasEntry();
                 }
@@ -649,7 +649,7 @@ for (let l = 0; l < length(pts); l++) {
             const target = event.target;
             if (target.nodeName === "BUTTON") {
                 const alias = target.parentNode;
-                htmx.remove(alias);
+                alias.remove();
                 refreshHostSelectors();
                 updateAliases();
             }
@@ -660,7 +660,7 @@ for (let l = 0; l < length(pts); l++) {
             const target = event.target;
             if (target.nodeName === "BUTTON") {
                 const forward = target.parentNode;
-                htmx.remove(forward);
+                forward.remove();
                 updatePortForwards();
             }
         });
@@ -713,7 +713,7 @@ for (let l = 0; l < length(pts); l++) {
             pf.appendChild(fc);
             htmx.find(fc, "input[name=port_sports]").focus();
             htmx.on(fc, "keypress", event => {
-                if (event.keyCode === 13 && event.target.nodeName == "INPUT" && htmx.closest(event.target, ".forward") === htmx.find("#port-forwards .forward:last-child")) {
+                if (event.keyCode === 13 && event.target.nodeName == "INPUT" && event.target.closest(".forward") === htmx.find("#port-forwards .forward:last-child")) {
                     event.preventDefault();
                     newForwardEntry();
                 }

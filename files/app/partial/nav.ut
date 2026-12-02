@@ -44,16 +44,16 @@
 (function navinit()
 {
     if (!window.htmx) {
-        document.body.addEventListener("htmx:load", navinit);
+        document.body.addEventListener("htmx:after:process", navinit);
         return;
     }
-    document.body.removeEventListener("htmx:load", navinit);
+    document.body.removeEventListener("htmx:after:process", navinit);
     let logo = htmx.find(".browser-mode #icon-logo");
     if (getComputedStyle(htmx.find(".browser-mode")).display == "none") {
         logo = htmx.find(".app-mode#icon-logo");
     }
-    htmx.on("htmx:beforeRequest", function(e) {
-        if ((e.detail.requestConfig.triggeringEvent || {}).type === "click") {
+    htmx.on("htmx:before:request", function(e) {
+        if ((e.detail.ctx.sourceEvent || {}).type === "click") {
             const ismodal = (e.detail.target || {}).id === "ctrl-modal";
             setTimeout(_ => {
                 if (document.body.classList.contains("htmx-request")) {

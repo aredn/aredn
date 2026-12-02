@@ -382,7 +382,7 @@ if (length(radio) > 0 && (radio[0].mode.mode === radios.RADIO_WAN || (length(rad
             if (!htmx.find("#ctrl-modal .dialog form").checkValidity()) {
                 return;
             }
-            const target = htmx.closest(event.target, "[data-name]");
+            const target = event.target.closest("[data-name]");
             const xlink = xlinks.find(x => x.name == target.dataset.name);
             const vlan = htmx.find(target, "[name=vlan]");
             const cost = htmx.find(target, "[name=cost]");
@@ -396,9 +396,9 @@ if (length(radio) > 0 && (radio[0].mode.mode === radios.RADIO_WAN || (length(rad
         });
         htmx.on("#ctrl-modal .dialog #xlink-list", "click", event => {
             if (event.target.nodeName === "BUTTON") {
-                const target = htmx.closest(event.target, "[data-name]");
+                const target = event.target.closest("[data-name]");
                 const xlink = xlinks.findIndex(x => x.name == target.dataset.name);
-                htmx.remove(target);
+                target.remove();
                 xlinks.splice(xlink, 1);
                 validateOnChange(null);
                 update();
@@ -442,7 +442,7 @@ if (length(radio) > 0 && (radio[0].mode.mode === radios.RADIO_WAN || (length(rad
             ls.appendChild(fc);
             htmx.find(fc, "input").focus();
             htmx.on(fc, "keypress", event => {
-                if (event.keyCode === 13 && event.target.nodeName == "INPUT" && htmx.closest(event.target, ".xlink") === htmx.find("#xlink-list .xlink:last-child")) {
+                if (event.keyCode === 13 && event.target.nodeName == "INPUT" && event.target.closest(".xlink") === htmx.find("#xlink-list .xlink:last-child")) {
                     event.preventDefault();
                     newXlinkEntry();
                 }

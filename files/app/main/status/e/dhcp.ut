@@ -539,7 +539,7 @@ const dhcpOptionTypes = {
                                         htmx.find("#dhcp-reservations").appendChild(fc);
                                         htmx.find(fc, "input").focus();
                                         htmx.on(fc, "keypress", event => {
-                                            if (event.keyCode === 13 && event.target.nodeName == "INPUT" && htmx.closest(event.target, ".reservation") === htmx.find("#dhcp-reservations .reservation:last-child")) {
+                                            if (event.keyCode === 13 && event.target.nodeName == "INPUT" && event.target.closest(".reservation") === htmx.find("#dhcp-reservations .reservation:last-child")) {
                                                 event.preventDefault();
                                                 newDHCPEntry();
                                             }
@@ -564,7 +564,7 @@ const dhcpOptionTypes = {
                                 l.disabled = false;
                             }
                             const item = target.parentNode;
-                            htmx.remove(item);
+                            item.remove();
                             htmx.find("#ctrl-modal .dialog .dhcp button").disabled = false;
                             refreshIPSelectors();
                             update();
@@ -626,7 +626,7 @@ const dhcpOptionTypes = {
         }
         function updateTags()
         {
-            if (!htmx.closest(htmx.find("#ctrl-modal .dialog .dhcp-tags"), "form").checkValidity()) {
+            if (!htmx.find("#ctrl-modal .dialog .dhcp-tags").closest("form").checkValidity()) {
                 return;
             }
             const advtags = [];
@@ -719,7 +719,7 @@ const dhcpOptionTypes = {
         }
         function updateOptions()
         {
-            if (!htmx.closest(htmx.find("#ctrl-modal .dialog .dhcp-options"), "form").checkValidity()) {
+            if (!htmx.find("#ctrl-modal .dialog .dhcp-options").closest("form").checkValidity()) {
                 return;
             }
             const advoptions = [];
@@ -756,7 +756,7 @@ const dhcpOptionTypes = {
                                 htmx.find("#ctrl-modal .dialog .dhcp-tags .list").appendChild(fc);
                                 htmx.find(fc, "input").focus();
                                 htmx.on(fc, "keypress", event => {
-                                    if (event.keyCode === 13 && event.target.nodeName == "INPUT" && htmx.closest(event.target, ".tag") === htmx.find(".dhcp-tags .list .tag:last-child")) {
+                                    if (event.keyCode === 13 && event.target.nodeName == "INPUT" && event.target.closest(".tag") === htmx.find(".dhcp-tags .list .tag:last-child")) {
                                         event.preventDefault();
                                         addNewTag();
                                     }
@@ -799,7 +799,7 @@ const dhcpOptionTypes = {
                                 refreshAdvOptions();
                                 htmx.find(fc, "select").focus();
                                 htmx.on(fc, "keypress", event => {
-                                    if (event.keyCode === 13 && event.target.nodeName == "INPUT" && htmx.closest(event.target, ".option") === htmx.find(".dhcp-options .list .option:last-child")) {
+                                    if (event.keyCode === 13 && event.target.nodeName == "INPUT" && event.target.closest(".option") === htmx.find(".dhcp-options .list .option:last-child")) {
                                         event.preventDefault();
                                         addNewOption();
                                     }

@@ -336,15 +336,24 @@ const po = getPackageOptions();
             const download = htmx.find("#download-package").value;
             const remove = htmx.find("#remove-package").value;
             if (upload) {
-                htmx.on(e.currentTarget, "htmx:xhr:progress", e => htmx.find("#package-upload progress").setAttribute("value", Math.round(e.detail.loaded / e.detail.total * 95)));
-                htmx.ajax("POST", "{{request.env.REQUEST_URI}}", {
-                    source: e.currentTarget,
-                    values: {
-                        packagename: htmx.find("#package-update input[type=file]").value.replace(/^.*\\/, ""),
-                        "packagefile.apk": upload
-                    },
-                    swap: "none"
-                }).then(_ => htmx.find("#package-upload progress").setAttribute("value", "0"));
+                const values = new FormData();
+                values.append("packagename", htmx.find("#package-update input[type=file]").value.replace(/^.*\\/, ""));
+                values.append("packagefile.apk", upload);
+                const xhr = new XMLHttpRequest();
+                xhr.upload.addEventListener("progress", e => {
+                    if (e.lengthComputable) {
+                        htmx.find("#package-upload progress").setAttribute("value", Math.round(e.loaded / e.total * 95));
+                    }
+                });
+                xhr.addEventListener('load', _ => {
+                    htmx.find("#package-upload progress").setAttribute("value", "0");
+                    htmx.swap({
+                        text: xhr.responseText,
+                        swap: "none"
+                    });
+                });
+                xhr.open("POST", "{{request.env.REQUEST_URI}}");
+                xhr.send(values);
             }
             else if (download !== "-") {
                 const source = new EventSource(`{{request.env.REQUEST_URI}}?d=${download}`);

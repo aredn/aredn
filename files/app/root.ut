@@ -107,6 +107,7 @@ if (config.resourcehash) {
     prepareResource("mobilecss", "css/mobile.css");
     prepareResource("themecss", "css/theme.css");
     prepareResource("htmx", "js/htmx.min.js");
+    prepareResource("hxws", "js/hx-ws.min.js");
     prepareResource("meshpage", "js/meshpage.js");
     let cthemeversion = null;
     const ctheme = fs.readlink(`${config.application}/resource/css/theme.css`);
@@ -515,7 +516,7 @@ global.handle_request = function(env)
                 }
             }
             const args = {};
-            if (env.CONTENT_TYPE === "application/x-www-form-urlencoded") {
+            if (index(env.CONTENT_TYPE, "application/x-www-form-urlencoded") === 0) {
                 let b = "";
                 for (;;) {
                     const v = uhttpd.recv(10240);
@@ -756,4 +757,10 @@ global.handle_request = function(env)
 
     uhttpd.send(`Status: 404 Not Found\r\nCache-Control: ${cachecontrol}\r\n\r\n`);
 };
+
+//
+// Launch the websocket server. It will run as long as we do.
+//
+global.ws = fs.popen("exec /usr/bin/ucode /app/ws.uc >/dev/null 2>&1", "w");
+
 %}
