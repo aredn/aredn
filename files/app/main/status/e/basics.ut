@@ -184,7 +184,7 @@ if (request.env.REQUEST_METHOD === "DELETE") {
                     const theme = fs.readlink(`${config.application}/resource/css/theme.css`);
                     const themes = fs.lsdir(`${config.application}/resource/css/themes`);
                 %}
-                <select name="theme" hx-put="{{request.env.REQUEST_URI}}" hx-swap="none" hx-on:htmx:after-request="location.reload()">
+                <select name="theme" hx-put="{{request.env.REQUEST_URI}}" hx-swap="none" hx-on:htmx:after:request="location.reload()">
                     <option value="default" {{theme === 'themes/default.css' ? 'selected': ''}}>default</option>
                 {%
                     for (let i = 0; i < length(themes); i++) {
