@@ -178,15 +178,17 @@
                 const d = document.getElementById("dialog-done");
                 if (d) {
                     setTimeout(function() {
-                        let invalid = false;
                         const f = m.querySelectorAll("form");
-                        for (let i = 0; i < f.length; i++) {
-                            if (!f[i].checkValidity()) {
-                                invalid = true;
-                                break;
+                        if (f.length) {
+                            let invalid = false;
+                            for (let i = 0; i < f.length; i++) {
+                                if (!f[i].checkValidity()) {
+                                    invalid = true;
+                                    break;
+                                }
                             }
+                            d.disabled = invalid;
                         }
-                        d.disabled = invalid;
                     }, 10);
                 }
             }
