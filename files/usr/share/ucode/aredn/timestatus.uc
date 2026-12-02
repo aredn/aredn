@@ -105,6 +105,11 @@ function classify(sync, gps, ntp, now, markerMtime, gpsUpdate)
         clockSource: "Unknown", clockUpdate: "Not recorded", lastSync: null, ntp: null,
         gpsAge: validUptime(gps?.checked_uptime, now) ? ageText(now - gps.checked_uptime) : "Not recorded"
     };
+    if (sync === "pc") {
+        result.clockSource = "Local PC";
+        result.clockUpdate = "Manual PC update reported; not verified";
+        return result;
+    }
     if (sync === "ntp") {
         result.clockSource = "NTP";
         result.clockUpdate = "Native marker; details not recorded";
