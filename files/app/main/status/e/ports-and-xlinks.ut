@@ -78,11 +78,13 @@ if (request.env.REQUEST_METHOD === "PUT") {
         for (let name in ucixlinks) {
             const ux = xlinks[name];
             if (ux) {
-                uciMesh.set("xlink", `${name}bridge`, "vlan", ux.vlan);
-                uciMesh.set("xlink", `${name}bridge`, "ports", [ `${ux.port || defport}:t` ]);
-                uciMesh.set("xlink", name, "ifname", `br0.${ux.vlan}`);
-                uciMesh.set("xlink", name, "cost", ux.cost ?? defxcost);
-                uciMesh.set("xlink", name, "note", ux.note);
+                if (ux.vlan) {
+                    uciMesh.set("xlink", `${name}bridge`, "vlan", ux.vlan);
+                    uciMesh.set("xlink", `${name}bridge`, "ports", [ `${ux.port || defport}:t` ]);
+                    uciMesh.set("xlink", name, "ifname", `br0.${ux.vlan}`);
+                    uciMesh.set("xlink", name, "cost", ux.cost ?? defxcost);
+                    uciMesh.set("xlink", name, "note", ux.note ?? "");
+                }
                 delete xlinks[name];
             }
             else {
@@ -101,7 +103,7 @@ if (request.env.REQUEST_METHOD === "PUT") {
             uciMesh.set("xlink", name, "interface");
             uciMesh.set("xlink", name, "ifname", `br0.${ux.vlan}`);
             uciMesh.set("xlink", name, "cost", ux.cost ?? defxcost);
-            uciMesh.set("xlink", name, "note", ux.note);
+            uciMesh.set("xlink", name, "note", ux.note ?? "");
             uciMesh.set("xlink", name, "proto", "static");
             uciMesh.set("xlink", name, "macaddr", replace("x2:xx:xx:xx:xx:xx", "x", _ => sprintf("%X",math.rand()&15)));
         }
@@ -363,7 +365,7 @@ if (length(radio) > 0 && (radio[0].mode.mode === radios.RADIO_WAN || (length(rad
                 const vlan = xvlans[i].value;
                 if (vlan in vlans) {
                     if (xvlans[i].checkValidity()) {
-                        xvlans[i].setCustomValidity("invalid vlan");
+                        xvlans[i].setCustomValidity("Duplicate vlan");
                     }
                 }
                 else {
