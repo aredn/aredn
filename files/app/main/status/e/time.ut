@@ -209,13 +209,9 @@ switch (uciMesh.get("aredn", "@ntp[0]", "period")) {
     <script>
     (function(){
     {{_R("open")}}
-    let preview = false;
     let timer = null;
     const msg = htmx.find("#time-from-pc-msg");
     function render() {
-        if (!preview) {
-            return;
-        }
         const when = new Date();
         const hour12 = !htmx.find('#ctrl-modal input[name="military"]').checked;
         const date = new Intl.DateTimeFormat(undefined, { dateStyle: "short" }).format(when);
@@ -223,12 +219,11 @@ switch (uciMesh.get("aredn", "@ntp[0]", "period")) {
         msg.textContent = `${date} ${time}`;
     }
     htmx.on("#time-from-pc", "click", _ => {
-        preview = true;
-        render();
         if (timer) {
             clearInterval(timer);
         }
         timer = setInterval(render, 1000);
+        render();
     });
     htmx.on("#dialog-cancel", "click", _ => {
         if (timer) {
@@ -240,8 +235,6 @@ switch (uciMesh.get("aredn", "@ntp[0]", "period")) {
         if (timer) {
             clearInterval(timer);
             timer = null;
-        }
-        if (preview) {
             htmx.ajax("PUT", "{{request.env.REQUEST_URI}}", {
                 values: { time_from_pc: Math.floor(Date.now() / 1000) },
                 swap: "none"
