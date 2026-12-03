@@ -107,7 +107,6 @@ if (config.resourcehash) {
     prepareResource("mobilecss", "css/mobile.css");
     prepareResource("themecss", "css/theme.css");
     prepareResource("htmx", "js/htmx.min.js");
-    prepareResource("hxws", "js/hx-ws.min.js");
     prepareResource("meshpage", "js/meshpage.js");
     let cthemeversion = null;
     const ctheme = fs.readlink(`${config.application}/resource/css/theme.css`);
@@ -142,7 +141,7 @@ else {
     }
     dir = fs.lsdir(`${config.application}/resource/js`);
     for (let i = 0; i < length(dir); i++) {
-        if (match(dir[i], /\.gz$/) && dir[i] !== "htmx.min.js.gz" && dir[i] !== "hx-ws.min.js.gz") {
+        if (match(dir[i], /\.gz$/) && dir[i] !== "htmx.min.js.gz") {
             fs.unlink(`${config.application}/resource/js/${dir[i]}`);
         }
     }
