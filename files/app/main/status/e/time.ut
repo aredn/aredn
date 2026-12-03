@@ -33,14 +33,6 @@
  */
 %}
 {%
-if (request.env.REQUEST_METHOD === "PUT" && "time_from_pc" in request.args) {
-    const t = int(request.args.time_from_pc);
-    if (t > 1577836800 && t < 4102444800) {
-        system(`/bin/date -s @${t} > /dev/null 2>&1`);
-        fs.writefile("/tmp/timesync", "pc");
-    }
-    return;
-}
 if (request.env.REQUEST_METHOD === "PUT") {
     configuration.prepareChanges();
     if ("timezone" in request.args) {
@@ -82,6 +74,13 @@ if (request.env.REQUEST_METHOD === "PUT") {
     }
     if (request.args.military) {
         uciMesh.set("aredn", "@time[0]", "military", request.args.military === "on" ? "1" : "0");
+    }
+    if ("time_from_pc" in request.args) {
+        const t = int(request.args.time_from_pc);
+        if (t > 1577836800 && t < 4102444800) {
+            system(`/bin/date -s @${t} > /dev/null 2>&1`);
+            fs.writefile("/tmp/timesync", "pc");
+        }
     }
     configuration.saveSettings();
     uciMesh.commit("aredn");
