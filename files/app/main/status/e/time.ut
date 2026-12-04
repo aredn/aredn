@@ -75,6 +75,13 @@ if (request.env.REQUEST_METHOD === "PUT") {
     if (request.args.military) {
         uciMesh.set("aredn", "@time[0]", "military", request.args.military === "on" ? "1" : "0");
     }
+    if ("time_from_pc" in request.args) {
+        const t = int(request.args.time_from_pc);
+        if (t > 1577836800 && t < 4102444800) {
+            system(`/bin/date -s @${t} > /dev/null 2>&1`);
+            fs.writefile("/tmp/timesync", "pc");
+        }
+    }
     configuration.saveSettings();
     uciMesh.commit("aredn");
     print(_R("changes"));
@@ -198,7 +205,24 @@ const gpsConnection = !gpsEnabled ? "Disabled" : gps?.source?.kind === "local" ?
         {{_H("Use either a local GPS devices to set the time, or search for a GPS device on another local node, and use its
         GPS to set our time.")}}
         <hr>
+        <div class="cols">
+            <div>
+                <div class="o">Time from PC</div>
+                <div class="m" id="time-from-pc-msg">Set node clock from this computer</div>
+            </div>
+            <div style="flex:0">
+                <button id="time-from-pc" type="button">Sync</button>
+            </div>
+        </div>
+        {{_H("Pressing Sync will display the current browser time. The node's time will be set to this when the dialog is closed.
+        Cancel the dialog to cancel the sync and keep the current node time.")}}
+        <hr>
         <div class="o">Time status</div>
+        {% if (status.sync === "pc") { %}
+        <div class="m">One-time update from the administrator's browser clock, not continuous synchronization.
+        Clock-setting success and synchronization time are not verified by the PC marker.
+        GPS receiver status is independent. A later GPS or NTP update replaces PC as the clock source.</div>
+        {% } %}
         <div class="time-status-details">
             <div class="cols">
                 <div class="i">
@@ -275,6 +299,38 @@ const gpsConnection = !gpsEnabled ? "Disabled" : gps?.source?.kind === "local" ?
     <script>
     (function(){
     {{_R("open")}}
+    let timer = null;
+    const msg = htmx.find("#time-from-pc-msg");
+    function render() {
+        const when = new Date();
+        const hour12 = !htmx.find('#ctrl-modal input[name="military"]').checked;
+        const date = new Intl.DateTimeFormat(undefined, { dateStyle: "short" }).format(when);
+        const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", hour12 }).format(when);
+        msg.textContent = `${date} ${time}`;
+    }
+    htmx.on("#time-from-pc", "click", _ => {
+        if (timer) {
+            clearInterval(timer);
+        }
+        timer = setInterval(render, 1000);
+        render();
+    });
+    htmx.on("#dialog-cancel", "click", _ => {
+        if (timer) {
+            clearInterval(timer);
+            timer = null;
+        }
+    });
+    htmx.on("#dialog-done", "click", _ => {
+        if (timer) {
+            clearInterval(timer);
+            timer = null;
+            htmx.ajax("PUT", "{{request.env.REQUEST_URI}}", {
+                values: { time_from_pc: Math.floor(Date.now() / 1000) },
+                swap: "none"
+            });
+        }
+    });
     })();
     </script>
 </div>
