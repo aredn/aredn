@@ -65,10 +65,10 @@
     <meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <meta name="theme-color" content = "#e8e8e8">
-    <meta name="htmx-config" content='{"selfRequestsOnly":false}'>
+    <meta name="htmx-config" content='{"mode":"cors"}'>
     <title>{{configuration.getName()}} {{auth.isAdmin && request.page === "status" ? "admin" : request.page === "mesh-data" ? "mesh" : request.page}}</title>
 </head>
-<body class="{{auth.isAdmin ? "authenticated" : ""}} {{request.mobile ? "mobile" : ""}}" hx-indicator="body">
+<body class="{{auth.isAdmin ? "authenticated" : ""}} {{request.mobile ? "mobile" : ""}}" hx-indicator:inherited="body">
     <dialog id="ctrl-modal" onclose="event.target.innerHTML = ''">{{request.dialog ? _R(request.dialog) : ""}}</dialog>
     {% if (!request.mobile) { %}
     <div id="all">
@@ -80,7 +80,7 @@
                 {{_R("selection")}}
             </div>
             <div id="main">
-                <div id="main-container">
+                <div id="main-container" {{request.page == "status" ? `hx-get="u-status" hx-trigger="focus from:window, visibilitychange[document.visibilityState === 'visible'] from:document" hx-sync="this:drop"` : ""}}>
                     {{_R(request.page)}}
                 </div>
             </div>
@@ -176,15 +176,17 @@
                 const d = document.getElementById("dialog-done");
                 if (d) {
                     setTimeout(function() {
-                        let invalid = false;
                         const f = m.querySelectorAll("form");
-                        for (let i = 0; i < f.length; i++) {
-                            if (!f[i].checkValidity()) {
-                                invalid = true;
-                                break;
+                        if (f.length) {
+                            let invalid = false;
+                            for (let i = 0; i < f.length; i++) {
+                                if (!f[i].checkValidity()) {
+                                    invalid = true;
+                                    break;
+                                }
                             }
+                            d.disabled = invalid;
                         }
-                        d.disabled = invalid;
                     }, 10);
                 }
             }

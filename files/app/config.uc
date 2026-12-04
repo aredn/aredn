@@ -31,8 +31,6 @@
  * version
  */
 
-import * as hardware from "aredn.hardware";
-
 export const debug = false;
 
 export const application = "/app";

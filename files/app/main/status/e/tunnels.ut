@@ -328,7 +328,7 @@ This value is used by default, but each tunnel may overide it.")}}
             const tunnels = [];
             let servercount = 0;
             const tuns = htmx.findAll("#tunnels .tunnel");
-            const isvalid = htmx.closest(htmx.find("#tunnels"), "form").checkValidity();
+            const isvalid = htmx.find("#tunnels").closest("form").checkValidity();
             for (let i = 0; i < tuns.length; i++) {
                 const t = tuns[i];
                 const type = htmx.find(t, "div[data-type]").dataset.type;
@@ -475,7 +475,7 @@ This value is used by default, but each tunnel may overide it.")}}
             t.insertBefore(fc, t.firstChild);
             htmx.find(fc, "input").focus();
             htmx.on(fc, "keypress", event => {
-                if (event.keyCode === 13 && event.target.nodeName == "INPUT" && htmx.closest(event.target, ".tunnel") === htmx.find("#tunnels .tunnel")) {
+                if (event.keyCode === 13 && event.target.nodeName == "INPUT" && event.target.closest(".tunnel") === htmx.find("#tunnels .tunnel")) {
                     event.preventDefault();
                     newTunnelEntry();
                 }
@@ -489,12 +489,12 @@ This value is used by default, but each tunnel may overide it.")}}
             const target = event.target;
             if (target.nodeName === "BUTTON") {
                 if (target.classList.contains("remove")) {
-                    const tunnel = htmx.closest(target, ".tunnel");
-                    htmx.remove(tunnel);
+                    const tunnel = target.closest(".tunnel");
+                    tunnel.remove();
                     updateTunnels();
                 }
                 else if (target.classList.contains("clipboard")) {
-                    const t = htmx.closest(target, ".tunnel");
+                    const t = target.closest(".tunnel");
                     const name = htmx.find(t, "input[name=name]");
                     const key3 = htmx.find(t, "input[name=key3]");
                     const port = htmx.find(t, "input[name=port]");
@@ -532,7 +532,7 @@ This value is used by default, but each tunnel may overide it.")}}
                 }
                 event.stopPropagation();
                 event.preventDefault();
-                const t = htmx.closest(target, '.tunnel');
+                const t = target.closest('.tunnel');
                 htmx.find(t, "input[name=name]").value = config.serverport;
                 htmx.find(t, "input[name=key3]").value = config.key;
                 updateTunnels();

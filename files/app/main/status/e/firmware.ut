@@ -745,31 +745,36 @@
                 const currentTarget = e.currentTarget;
                 const p = htmx.find("#firmware-upload progress");
                 p.removeAttribute("value");
-                htmx.on(currentTarget, "htmx:xhr:progress", e => {
-                    const v = e.detail.loaded / e.detail.total * 100;
-                    if (v > 99) {
-                        p.removeAttribute("value");
-                    }
-                    else {
-                        p.setAttribute("value", Math.round(v));
-                    }
-                });
                 md5sum(upload, chksum => {
-                    const values = {
-                        firmwarefile: upload,
-                        "firmwarefile.md5": chksum
-                    };
+                    const values = new FormData();
+                    values.append("firmwarefile", upload);
+                    values.append("firmwarefile.md5", chksum);
                     md5sum(restore, chksum => {
                         if (chksum) {
-                            values.restorefile = restore;
-                            values["restorefile.md5"] = chksum;
+                            values.append("restorefile", restore);
+                            values.append("restorefile.md5", chksum);
                         }
-                        htmx.ajax("POST", "{{request.env.REQUEST_URI}}", {
-                            source: currentTarget,
-                            values: values,
-                            target: "#dialog-done",
-                            swap: "none"
-                        }).then( _ => htmx.find("#dialog-done").disabled = false);
+                        const xhr = new XMLHttpRequest();
+                        xhr.upload.addEventListener("progress", e => {
+                            if (e.lengthComputable) {
+                                const v = e.loaded / e.total * 100;
+                                if (v > 99) {
+                                    p.removeAttribute("value");
+                                }
+                                else {
+                                    p.setAttribute("value", Math.round(v));
+                                }
+                            }
+                        });
+                        xhr.addEventListener('load', _ => {
+                            htmx.find("#dialog-done").disabled = false;
+                            htmx.swap({
+                                text: xhr.responseText,
+                                swap: "none"
+                            });
+                        });
+                        xhr.open("POST", "{{request.env.REQUEST_URI}}");
+                        xhr.send(values);
                     });
                 });
             }
@@ -804,25 +809,31 @@
                 const currentTarget = e.currentTarget;
                 const p = htmx.find("#firmware-upload progress");
                 p.removeAttribute("value");
-                htmx.on(e.currentTarget, "htmx:xhr:progress", e => {
-                    const v = e.detail.loaded / e.detail.total * 100;
-                    if (v > 99) {
-                        p.removeAttribute("value");
-                    }
-                    else {
-                        p.setAttribute("value", Math.round(v));
-                    }
-                });
                 md5sum(restore, chksum => {
-                    htmx.ajax("POST", "{{request.env.REQUEST_URI}}", {
-                        source: currentTarget,
-                        values: {
-                            restorefile: restore,
-                            "restorefile.md5": chksum
-                        },
-                        target: "#dialog-done",
-                        swap: "none"
-                    }).then( _ => htmx.find("#dialog-done").disabled = false);
+                    const values = new FormData();
+                    values.append("restorefile", restore);
+                    values.append("restorefile.md5", chksum);
+                    const xhr = new XMLHttpRequest();
+                    xhr.upload.addEventListener("progress", e => {
+                        if (e.lengthComputable) {
+                            const v = e.loaded / e.total * 100;
+                            if (v > 99) {
+                                p.removeAttribute("value");
+                            }
+                            else {
+                                p.setAttribute("value", Math.round(v));
+                            }
+                        }
+                    });
+                    xhr.addEventListener('load', _ => {
+                        htmx.find("#dialog-done").disabled = false;
+                        htmx.swap({
+                            text: xhr.responseText,
+                            swap: "none"
+                        });
+                    });
+                    xhr.open("POST", "{{request.env.REQUEST_URI}}");
+                    xhr.send(values);
                 });
             }
         });

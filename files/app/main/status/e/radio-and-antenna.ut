@@ -403,7 +403,7 @@ const includeUnlicensed = !utc && !!configuration.getSettingAsInt("radio_unlicen
                     {{_H("Select the channel/frequency for the radio. Ham and Unlicensed restrictions are shown when enabled and
                           available. These are advisory and not enforced. Correct configuration is the operator's responsibility.")}}
                 </div>
-                <div class="cols hideable6 sta-channels" hx-include="this">
+                <div class="cols hideable6 sta-channels" hx-include:inherited="this">
                     <div>
                         <div class="o">Channels</div>
                         <div class="m">Channels and frequencies of this connection</div>
@@ -932,7 +932,7 @@ const includeUnlicensed = !utc && !!configuration.getSettingAsInt("radio_unlicen
                         break;
                     }
                     case "-":
-                        htmx.closest(e.target, ".xtra-channel").remove();
+                        e.target.closest(".xtra-channel").remove();
                         break;
                     default:
                         break;
@@ -950,17 +950,17 @@ const includeUnlicensed = !utc && !!configuration.getSettingAsInt("radio_unlicen
         stachans{{w}}.addEventListener("click", click{{w}});
     {% }
     if (length(wlan) > 1) { %}
-        htmx.on(radio0, "htmx:beforeRequest", function() {
+        htmx.on(radio0, "htmx:before:request", function() {
             // Prevent duplicate WAN radio modes only
             if (radio0.value == "3" && radio1.value == "3") {
                 radio1.value = 0;
-                htmx.closest(radio1, '.hideable').dataset.hideable = 0;
+                radio1.closest('.hideable').dataset.hideable = 0;
             }
         });
-        htmx.on(radio1, "htmx:beforeRequest", function() {
+        htmx.on(radio1, "htmx:before:request", function() {
             if (radio0.value == "3" && radio1.value == "3") {
                 radio0.value = 0;
-                htmx.closest(radio0, '.hideable').dataset.hideable = 0;
+                radio0.closest('.hideable').dataset.hideable = 0;
             }
         });
     {% } %}
