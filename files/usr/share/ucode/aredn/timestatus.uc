@@ -36,6 +36,7 @@ import * as fs from "fs";
 
 const STATUS = "/tmp/time-sync-status.json";
 const GPS_STATUS = "/tmp/gps-time-sync-status.json";
+const PC_STATUS = "/tmp/pc-time-sync-status.json";
 const MARKER = "/tmp/timesync";
 
 function escapeHtml(value)
@@ -98,7 +99,7 @@ function history(record, now)
     } : null;
 }
 
-function classify(sync, gps, ntp, now, markerMtime, gpsUpdate)
+function classify(sync, gps, ntp, now, markerMtime, gpsUpdate, pcUpdate)
 {
     sync = trim(sync || "");
     const result = {
@@ -108,6 +109,11 @@ function classify(sync, gps, ntp, now, markerMtime, gpsUpdate)
     if (sync === "pc") {
         result.clockSource = "Local PC";
         result.clockUpdate = "Manual PC update reported; not verified";
+        if (validRecord(pcUpdate, "pc", now) && type(markerMtime) === "int" &&
+            pcUpdate.marker_mtime === markerMtime && hasSuccess(pcUpdate, now)) {
+            result.lastSync = history(pcUpdate, now);
+            result.clockUpdate = "Manual PC update succeeded";
+        }
         return result;
     }
     if (sync === "ntp") {
@@ -176,7 +182,8 @@ function current(gps, files, now)
     const ntp = sync === "ntp" ? readRecord(files, STATUS) : null;
     const gpsUpdate = sync === "gps" || sync === "network gps" || (!sync && gps) ?
         readRecord(files, GPS_STATUS) : null;
-    const result = classify(sync, gps, ntp, now, markerMtime, gpsUpdate);
+    const pcUpdate = sync === "pc" ? readRecord(files, PC_STATUS) : null;
+    const result = classify(sync, gps, ntp, now, markerMtime, gpsUpdate, pcUpdate);
     result.sync = sync;
     return result;
 }
@@ -235,4 +242,18 @@ function recordGps(source, endpoint, outcome, files, now, wall)
     });
 }
 
-return { STATUS, GPS_STATUS, classify, current, record, recordGps, escapeHtml, ageText };
+// Called only after a successful native clock command and PC marker write.
+function recordPc(files, now, wall)
+{
+    files = files || fs;
+    now = now === null ? clock(true)[0] : now;
+    wall = wall === null ? time() : wall;
+    const marker = files.stat(MARKER);
+    if (!marker || trim(files.readfile(MARKER) || "") !== "pc") return false;
+    return publish(files, PC_STATUS, {
+        version: 2, kind: "pc", checked_uptime: now,
+        sync_epoch: wall, sync_uptime: now, marker_mtime: marker.mtime
+    });
+}
+
+return { STATUS, GPS_STATUS, PC_STATUS, recordPc, classify, current, record, recordGps, escapeHtml, ageText };

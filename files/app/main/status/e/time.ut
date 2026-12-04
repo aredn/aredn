@@ -78,8 +78,13 @@ if (request.env.REQUEST_METHOD === "PUT") {
     if ("time_from_pc" in request.args) {
         const t = int(request.args.time_from_pc);
         if (t > 1577836800 && t < 4102444800) {
-            system(`/bin/date -s @${t} > /dev/null 2>&1`);
-            fs.writefile("/tmp/timesync", "pc");
+            if (system(`/bin/date -s @${t} > /dev/null 2>&1`) === 0) {
+                // Discard an older receipt even if the new metadata write fails.
+                fs.unlink("/tmp/pc-time-sync-status.json");
+                if (fs.writefile("/tmp/timesync", "pc") === 2) {
+                    require("aredn.timestatus").recordPc();
+                }
+            }
         }
     }
     configuration.saveSettings();
