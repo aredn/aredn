@@ -96,9 +96,10 @@
             });
             function retry()
             {
-                htmx.ajax("GET", "/a/changes", { source: "#changes", target: "#changes", headers: { "HX-Source": "button#commit" } }).then(null, retry);
+                htmx.ajax("GET", "/a/changes", { source: "#changes", target: "#changes", headers: { "HX-Source": "button#commit" } });
             }
             htmx.on(commit, "htmx:error", retry);
+            htmx.on("#changes", "htmx:error", retry);
         })();
         </script>
     {% }
