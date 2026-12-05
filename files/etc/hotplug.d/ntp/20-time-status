@@ -37,6 +37,13 @@ LICENSE
 # Observe the existing daemon callback; BusyBox does not expose its selected peer.
 case "$ACTION" in
     step|stratum|periodic)
+        # A synchronized daemon report supersedes an earlier PC/GPS source.
+        # Unsynchronized or missing status must not claim the clock for NTP.
+        case "$stratum" in
+            [1-9]|1[0-5])
+                printf ntp > /tmp/timesync || exit 0
+                ;;
+        esac
         /usr/local/bin/aredn-time-status daemon "${stratum}" >/dev/null 2>&1 || :
         ;;
     unsync)
