@@ -455,6 +455,11 @@ const utilMethods =
     }
 };
 
+function urldecode(v)
+{
+    return uhttpd.urldecode(replace(v, "+", " "));
+}
+
 const rePath = /^\/([-a-z]*)(.*)$/;
 
 global.handle_request = function(env)
@@ -527,15 +532,15 @@ global.handle_request = function(env)
                 const v = split(b, "&");
                 for (let i = 0; i < length(v); i++) {
                     const kv = split(v[i], "=");
-                    const k = uhttpd.urldecode(kv[0]);
+                    const k = urldecode(kv[0]);
                     if (k in args) {
                         if (type(args[k]) !== "array") {
                             args[k] = [ args[k] ];
                         }
-                        push(args[k], uhttpd.urldecode(kv[1]));
+                        push(args[k], urldecode(kv[1]));
                     }
                     else {
-                        args[k] = uhttpd.urldecode(kv[1]);
+                        args[k] = urldecode(kv[1]);
                     }
                 }
             }
@@ -612,9 +617,9 @@ global.handle_request = function(env)
                 const v = split(env.QUERY_STRING, "&");
                 for (let i = 0; i < length(v); i++) {
                     const kv = split(v[i], "=");
-                    const k = uhttpd.urldecode(kv[0]);
+                    const k = urldecode(kv[0]);
                     if (!(k in args)) {
-                        args[k] = uhttpd.urldecode(kv[1]);
+                        args[k] = urldecode(kv[1]);
                     }
                 }
             }
