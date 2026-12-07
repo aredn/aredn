@@ -44,6 +44,7 @@ if (request.env.REQUEST_METHOD === "PUT") {
         "2": radios.RADIO_LAN,
         "3": radios.RADIO_WAN
     };
+    const meshModes = [radios.RADIO_MESH, radios.RADIO_MESHPTMP, radios.RADIO_MESHPTP, radios.RADIO_MESHSTA];
     const wlan = radios.getConfiguration();
     let radio0_mode = modemap[request.args.radio0_mode] || wlan[0].mode.mode;
     let radio1_mode = modemap[request.args.radio1_mode] || wlan[1]?.mode?.mode;
@@ -62,7 +63,9 @@ if (request.env.REQUEST_METHOD === "PUT") {
         case radios.RADIO_MESHSTA:
             if (configuration.setSettingAsString("radio0_mode", radio0_mode)) {
                 configuration.setSettingAsString("radio0_bandwidth", wlan[0].mode.bandwidth || wlan[0].def.bandwidth);
-                configuration.setSettingAsString("radio0_ssid", "AREDN");
+                if (index(meshModes, wlan[0].mode.mode) === -1) {
+                    configuration.setSettingAsString("radio0_ssid", "AREDN");
+                }
                 let chan = wlan[0].mode.channel || wlan[0].def.channel;
                 if (radio0_mode !== radios.RADIO_MESH && chan <= 0) {
                     chan = 1;
@@ -154,7 +157,9 @@ if (request.env.REQUEST_METHOD === "PUT") {
         case radios.RADIO_MESHSTA:
             if (configuration.setSettingAsString("radio1_mode", radio1_mode)) {
                 configuration.setSettingAsString("radio1_bandwidth", wlan[1].mode.bandwidth || wlan[1].def.bandwidth);
-                configuration.setSettingAsString("radio1_ssid", "AREDN");
+                if (index(meshModes, wlan[1].mode.mode) === -1) {
+                    configuration.setSettingAsString("radio1_ssid", "AREDN");
+                }
                 let chan = wlan[1].mode.channel || wlan[1].def.channel;
                 if (radio1_mode !== radios.RADIO_MESH && chan <= 0) {
                     chan = 1;
@@ -804,7 +809,11 @@ const includeUnlicensed = !utc && !!configuration.getSettingAsInt("radio_unlicen
         dialogMessage.success("<center>This is a SIMO radio. You will only get half the expected bandwidth.</center>");
     {% } %}
     {%
-    for (let w = 0; w < length(wlan); w++) { %}
+    for (let w = 0; w < length(wlan); w++) {
+        if (wlan[w].disabled) {
+            continue;
+        }
+    %}
         const includeUnlicensed{{w}} = {{includeUnlicensed}};
         const radio{{w}} = htmx.find("#ctrl-modal .dialog.radio-and-antenna select[name=radio{{w}}_mode]");
         const chan{{w}} = htmx.find("#ctrl-modal .dialog.radio-and-antenna select[name=radio{{w}}_channel]");
@@ -949,7 +958,7 @@ const includeUnlicensed = !utc && !!configuration.getSettingAsInt("radio_unlicen
         radio{{w}}.addEventListener("change", change{{w}});
         stachans{{w}}.addEventListener("click", click{{w}});
     {% }
-    if (length(wlan) > 1) { %}
+    if (length(wlan) > 1 && !wlan[0].disabled && !wlan[1].disabled) { %}
         htmx.on(radio0, "htmx:before:request", function() {
             // Prevent duplicate WAN radio modes only
             if (radio0.value == "3" && radio1.value == "3") {
