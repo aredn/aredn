@@ -101,13 +101,11 @@
     </div>
 </div>
 {% } else { %}
-<div>
 <div class="m-col">
     {% const args = { msgs: messages.getMessages(), todos: auth.isAdmin && messages.getToDos(), alerts: auth.isAdmin && messages.getAlerts() };
     if (length(args.msgs) || length(args.todos) | length(args.alerts)) { %}
         {{_R("messages", args)}}
     {% } %}
-    </div>
     <div id="general"">
         {{_R("general")}}
     </div>
@@ -158,35 +156,6 @@
         <div>
         {{_R("tunnels")}}
         </div>
-        {{_R("activator", { id: "local-and-neighbor-devices", activate: [ ".noctrl:first-child",  ".noctrl:nth-child(2)" ] })}}
-        <div id="radio-and-antenna">
-            <hr>
-            {{_R("radio-and-antenna")}}
-        </div>
-        <div id="mesh-summary">
-            <hr>
-            <div hx-get="u-mesh-summary" hx-trigger="every 120s [document.visibilityState === 'visible']">
-            {{_R("mesh-summary")}}
-            </div>
-        </div>
-        <div id="dhcp">
-            <hr>
-            <div hx-get="u-dhcp" hx-trigger="every 120s [document.visibilityState === 'visible']">
-            {{_R("dhcp")}}
-            </div>
-        </div>
-        {% if (length(hardware.getEthernetPorts()) > 0) { %}
-        <div id="ports-and-xlinks">
-            <hr>
-            {{_R("ports-and-xlinks")}}
-        </div>
-        {% } %}
-        <div id="tunnels">
-            <hr>
-            <div hx-get="u-tunnels" hx-trigger="every 120s [document.visibilityState === 'visible']">
-            {{_R("tunnels")}}
-            </div>
-        </div>
-        {% } %}
     </div>
 </div>
+{% } %}
