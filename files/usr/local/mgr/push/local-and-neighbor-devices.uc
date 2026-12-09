@@ -1,7 +1,6 @@
-{%
 /*
  * Part of AREDN® -- Used for creating Amateur Radio Emergency Data Networks
- * Copyright (C) 2025 Tim Wilkinson
+ * Copyright (C) 2026 Tim Wilkinson
  * See Contributors file for additional contributors
  *
  * This program is free software: you can redistribute it and/or modify
@@ -31,32 +30,32 @@
  * and be marked in reasonable ways as differentiate it from the original
  * version
  */
-%}
-{%
-const apps = fs.lsdir("/www/cgi-bin/apps");
-if (apps && length(apps) > 0) {
-    let first = true;
-    for (let i = 0; i < length(apps); i++) {
-        const name = apps[i];
-        if (substr(name, 0, 1) !== ".") {
-            const index = auth.isAdmin ? (fs.stat(`/www/cgi-bin/apps/${name}/admin`) ? "admin" : fs.stat(`/www/cgi-bin/apps/${name}/user`) ? "user" : null) : fs.stat(`/www/cgi-bin/apps/${name}/user`) ? "user" : null;
-            if (index) {
-                if (first) {
-                    first = false;
-                    %}<hr>{%
-                }
-                let color = "";
-                let badge = auth.isAdmin ? fs.readfile(`/tmp/apps/${name}/badge`) : null;
-                if (badge) {
-                    badge = configuration.escapeString(replace(badge, "\n", ""));
-                    const badgecolor = match(fs.readfile(`/tmp/apps/${name}/badge-color`) ?? "", /^#(......)/);
-                    if (badgecolor) {
-                        color = `style="background-color:#${badgecolor[1]}"`;
-                    }
-                }
-                %}<a class="app-user" title="Launch {{name}} app" target="_blank" href="/cgi-bin/apps/{{name}}/{{index}}"><img class="icon" src="/apps/{{name}}/icon.svg">{{badge ? `<div ${color}>${trim(badge)}</div>` : ""}}</a>{%
+
+const lqm = this.lqm;
+
+srv.bus.listener("aredn.manager.lqm", (name, event) => {
+    if (event.updated && srv.isopen()) {
+        lqm.reset();
+        srv.sendtemplate("#u-local-and-neighbor-devices", "local-and-neighbor-devices");
+        const trackers = lqm.get().trackers;
+        for (let mac in trackers) {
+            const to = `/nd?mac=${mac}`;
+            if (srv.isopen(to)) {
+                const n = trackers[mac];
+                const amac = replace(mac, ":", "-");
+                srv.sendtemplate(`#u-neighbor-device-stats-${amac}`, "neighbor-device-stats", { inner: mac }, to);
+                srv.sendtemplate(`#u-neighbor-map-${amac}`, "neighbor-map", { inner: { lat: n.lat, lon: n.lon } }, to);
             }
         }
     }
-}
-%}
+});
+
+srv.bus.listener("aredn.manager.snrlog", (name, event) => {
+    const mac = event.changed || event.deleted;
+    if (srv.isopen() && mac) {
+        const to = `/nd?mac=${mac}`;
+        if (srv.isopen(to)) {
+            srv.sendtemplate(`#u-neighbor-chart-${replace(mac, ":", "-")}`, "neighbor-chart", { inner: mac }, to);
+        }
+    }
+});

@@ -58,13 +58,14 @@ function main()
                 const info = fs.stat(path);
                 if (info && info.mtime + AGETIME < now) {
                     fs.unlink(path);
+                    ubus.event("aredn.manager.snrlog", { deleted: f });
                 }
             }
         }
         d.close();
     }
 
-    map(devices, device => {
+    for (let device in devices) {
         // Get the noise floor
         const noise = hardware.getRadioNoise(device.iface);
 
@@ -72,7 +73,11 @@ function main()
         const stations = hardware.getStations(device.iface);
         for (let i = 0; i < length(stations); i++) {
             const s = stations[i];
-            const datafile = `${TMPDIR}${s.mac}`;
+            let mac = s.mac;
+            if (c.get("wireless", "wlan0", "mode") === "sta") {
+                mac = replace(mac, /^..:/, "fe:");
+            }
+            const datafile = `${TMPDIR}${mac}`;
             const lines = [];
             let f = fs.open(datafile);
             if (f) {
@@ -92,9 +97,10 @@ function main()
                     f.write(lines[i]);
                 }
                 f.close();
+                ubus.event("aredn.manager.snrlog", { changed: mac });
             }
         }
-    });
+    }
 
     return waitForTicks(60);
 }

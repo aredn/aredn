@@ -1,0 +1,83 @@
+{%
+/*
+ * Part of AREDN® -- Used for creating Amateur Radio Emergency Data Networks
+ * Copyright (C) 2024-2026 Tim Wilkinson
+ * See Contributors file for additional contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation version 3 of the License.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Additional Terms:
+ *
+ * Additional use restrictions exist on the AREDN® trademark and logo.
+ * See AREDNLicense.txt for more info.
+ *
+ * Attributions to the AREDN® Project must be retained in the source code.
+ * If importing this code into a new or existing project attribution
+ * to the AREDN® project must be added to the source code.
+ *
+ * You must not misrepresent the origin of the material contained within.
+ *
+ * Modified versions must be modified to attribute to the original source
+ * and be marked in reasonable ways as differentiate it from the original
+ * version
+ */
+%}
+{%
+const selected = substr(request.env.QUERY_STRING, 2);
+const aselected = replace(selected, ":", "-");
+const lqmInfo = lqm.get();
+const n = lqmInfo.trackers[selected];
+if (n) {
+    const user = split(uciMesh.get("aredn", "@lqm[0]", "user_blocks"), ",");
+    for (let i = 0; i < length(user); i++) {
+        if (n.mac === user[i]) {
+            n.user_blocks = true;
+            break;
+        }
+    }
+}
+const showblock = auth.isAdmin && n?.type == "RF";
+const band = hardware.getRadioCount() > 1 ? n?.band : null;
+%}
+<div>
+    {% if (showblock) { %}
+    {{_H("Provides more detailed information about the state of a link from this node to another. The current blocked
+    state is show in the top/right corner. This can be changed to <b>user block</b> to stop this node connecting.")}}
+    {% } else { %}
+    {{_H("Provides more detailed information about the state of a link from this node to another.")}}
+    {% } %}
+    <div class="neighbor">
+        <div class="o">
+            {% if (n.hostname || n.ip) { %}
+            <div><a href="{{n.hostname ? `http://${n.hostname}.local.mesh` : n.ip}}" target="_blank">{{n.hostname || n.ip}}</a></div>
+            {% } else { %}
+            <div>{{n.mac}}</div>
+            {% } %}
+            {% if (showblock) { %}
+            <select name="{{n.mac}}" hx-put={{request.env.REQUEST_URI}} hx-swap="none">
+                <option value="available" {{n.user_blocks ? "" : "selected"}}>unblocked</option>
+                <option value="user" {{n.user_blocks ? "selected" : ""}}>user block</option>
+            </select>
+            {% } %}
+        </div>
+        <div id="u-neighbor-device-stats-{{aselected}}">
+        {{_R("neighbor-device-stats", selected)}}
+        </div>
+        <div id="u-neighbor-chart-{{aselected}}">
+        {{_R("neighbor-chart", selected)}}
+        </div>
+        <div id="u-neighbor-map-{{aselected}}">
+        {{_R("neighbor-map", { lat: n.lat, lon: n.lon })}}
+        </div>
+    </div>
+</div>

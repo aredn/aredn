@@ -193,11 +193,11 @@ function main()
 // Gracefully shutdown the watchdog
 onShutdown(() => {
     log.syslog(log.LOG_DEBUG, `disabling watchdog`);
-    ubus.connect().call("system", "watchdog", { heartbeat: "" });
+    bus.call("system", "watchdog", { heartbeat: "" });
 });
 
 // Dont start monitoring too soon. Let the system settle down.
 return waitForTicks(max(0, startupDelay - clock(true)[0]), function() {
-    ubus.connect().call("system", "watchdog", { heartbeat: heartbeat, grace: grace });
+    bus.call("system", "watchdog", { heartbeat: heartbeat, grace: grace });
     return main;
 });

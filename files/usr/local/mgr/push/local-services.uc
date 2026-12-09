@@ -1,7 +1,6 @@
-{%
 /*
  * Part of AREDN® -- Used for creating Amateur Radio Emergency Data Networks
- * Copyright (C) 2024 Tim Wilkinson
+ * Copyright (C) 2026 Tim Wilkinson
  * See Contributors file for additional contributors
  *
  * This program is free software: you can redistribute it and/or modify
@@ -31,5 +30,37 @@
  * and be marked in reasonable ways as differentiate it from the original
  * version
  */
-%}
-{{_R("tunnels")}}
+
+const uci = this.uci;
+const uloop = this.uloop;
+
+function update()
+{
+    srv.sendtemplate("#u-local-services", "local-services");
+}
+
+srv.bus.listener("aredn.manager.lan_monitor", (name, event) => {
+    if (event.updated === "services") {
+        update();
+    }
+});
+
+srv.bus.subscriber(
+    notify => {
+        if (index(notify.type, "dhcp.") === 0 && notify.data.interface === "br-lan") {
+            uloop.timer(1000, update);
+        }
+    },
+    remove => {},
+    [ "dnsmasq", "dnsmasq.*" ]
+);
+
+srv.bus.listener("aredn.configuration", (name, event) => {
+    switch (event.changed) {
+        case "setup.services.service":
+            update();
+            break;
+        default:
+            break;
+    }
+});

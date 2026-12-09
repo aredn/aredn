@@ -49,10 +49,14 @@ function main()
     if (c.get("aredn", "@time[0]", "gps_enable") == "1") {
         if (j?.time) {
             system(`/bin/date -u -s '${j.time}' > /dev/null 2>&1`);
-            fs.writefile(TIMESYNC, syncid);
+            if (fs.readfile(TIMESYNC) !== syncid) {
+                fs.writefile(TIMESYNC, syncid);
+                ubus.event("aredn.clock", { sync: "gps" });
+            }
         }
         else if (fs.readfile(TIMESYNC) === syncid) {
             fs.unlink(TIMESYNC);
+            ubus.event("aredn.clock", { sync: "none" });
         }
     }
 
@@ -86,8 +90,13 @@ function main()
                 cm.set("aredn", "@location[0]", "lon", j.lon);
                 cm.set("aredn", "@location[0]", "gridsquare", gridsquare);
                 cm.commit("aredn");
+                ubus.event("aredn.configuration", { changed: "aredn.@location[0].lat" });
+                ubus.event("aredn.configuration", { changed: "aredn.@location[0].lon" });
+                ubus.event("aredn.configuration", { changed: "aredn.@location[0].gridsquare" });
             }
-            fs.writefile(LOCSYNC, syncid);
+            if (fs.readfile(LOCSYNC) !== syncid) {
+                fs.writefile(LOCSYNC, syncid);
+            }
         }
         else if (fs.readfile(LOCSYNC) === syncid) {
             fs.unlink(LOCSYNC);

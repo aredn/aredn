@@ -57,10 +57,8 @@ function retrieve_alert() {
 }
 
 # does the node have access to MESSAGES_SERVER
-ping -q -W10 -c1 ${MESSAGES_SERVER} > /dev/null 2>&1 &&
-  online=true;
-  [ -f /tmp/aredn_message ] &&
-  rm /tmp/aredn_message
+ping -q -W10 -c1 ${MESSAGES_SERVER} > /dev/null 2>&1 && online=true;
+[ -f /tmp/aredn_message ] && mv -f /tmp/aredn_message /tmp/aredn_message.old
 
 nodename=$(echo "$HOSTNAME" | tr 'A-Z' 'a-z')
 
@@ -82,10 +80,17 @@ then
     fi
   fi
 fi
+if [ -f /tmp/aredn_message -a -f /tmp/aredn_message.old ]; then
+  cmp -s /tmp/aredn_message /tmp/aredn_message.old || /bin/ubus send aredn.message '{"updated":"global"}'
+elif [ -f /tmp/aredn_message -o -f /tmp/aredn_message.old ]; then
+  /bin/ubus send aredn.message '{"updated":"global"}'
+fi
+rm -f /tmp/aredn_message.old
 
 # are local alerts enabled?   uci:  aredn.alerts.localpath != NULL
 alertslocalpath=$(uci -q get aredn.@alerts[0].localpath)
 if [ -n "$alertslocalpath" ]; then
+  [ -f /tmp/local_message ] && mv -f /tmp/local_message /tmp/local_message.old
   cat /dev/null > /tmp/local_message   # initialize local_message file
 
   # try node specific message file
@@ -115,4 +120,11 @@ if [ -n "$alertslocalpath" ]; then
       rm /tmp/${FILE}-alert
     done
   fi
+
+  if [ -f /tmp/local_message -a -f /tmp/local_message.old ]; then
+    cmp -s /tmp/local_message /tmp/local_message.old || /bin/ubus send aredn.message '{"updated":"local"}'
+  elif [ -f /tmp/local_message -o -f /tmp/local_message.old ]; then
+    /bin/ubus send aredn.message '{"updated":"local"}'
+  fi
+  rm -f /tmp/local_message.old
 fi

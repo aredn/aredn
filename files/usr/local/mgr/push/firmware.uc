@@ -1,7 +1,6 @@
-{%
 /*
  * Part of AREDN® -- Used for creating Amateur Radio Emergency Data Networks
- * Copyright (C) 2024,2025 Tim Wilkinson
+ * Copyright (C) 2026 Tim Wilkinson
  * See Contributors file for additional contributors
  *
  * This program is free software: you can redistribute it and/or modify
@@ -31,5 +30,11 @@
  * and be marked in reasonable ways as differentiate it from the original
  * version
  */
-%}
-{{_R("selection")}}
+
+const uci = this.uci;
+
+srv.bus.listener("aredn.firmware.update", (name, event) => {
+    if (event.available) {
+        srv.sendtemplate("#u-firmware", "firmware");
+    }
+});

@@ -1,7 +1,7 @@
 {%
 /*
  * Part of AREDN® -- Used for creating Amateur Radio Emergency Data Networks
- * Copyright (C) 2024 Tim Wilkinson
+ * Copyright (C) 2026 Tim Wilkinson
  * See Contributors file for additional contributors
  *
  * This program is free software: you can redistribute it and/or modify
@@ -32,4 +32,15 @@
  * version
  */
 %}
-{{_R("packages")}}
+{%
+const ports = hardware.getEthernetPorts();
+%}
+<tr>
+    <td></td>
+    {%
+        for (let i = 0; i < length(ports); i++) {
+            const p = ports[i];
+            print(`<td ${hardware.getEthernetPortInfo(p.k).active ? 'class="active"' : ''}><div>${p.d}</div></td>`);
+        }
+    %}
+</tr>

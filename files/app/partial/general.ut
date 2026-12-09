@@ -32,22 +32,19 @@
  * version
  */
 %}
-<div class="ctrl" hx-get="status/e/basics" hx-target="#ctrl-modal">
-    <div class="node-description">
-        <div class="t">{{replace(configuration.getSettingAsString("description_node", "None"), "&#10;", "<br>")}}</div>
-        <div class="s">description</div>
-    </div>
-    {% if (auth.isAdmin) { %}
-    <div>
-        <div class="t">{{replace(uci.get("aredn", "@notes[0]", "private") || "-", "&#10;", "<br>")}}</div>
-        <div class="s">notes</div>
-    </div>
-    {% } %}
+<div id="u-basics">
+{{_R("basics")}}
 </div>
-<div id="health" hx-get="u-health" hx-trigger="every 30s [document.visibilityState === 'visible']">
+<div id="u-health">
 {{_R("health")}}
 </div>
+<div id="u-firmware">
 {{_R("firmware")}}
+</div>
+<div id="u-packages">
 {{_R("packages")}}
+</div>
 <hr>
+<div id="u-network">
 {{_R("network")}}
+</div>

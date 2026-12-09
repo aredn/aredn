@@ -1,4 +1,3 @@
-{%
 /*
  * Part of AREDN® -- Used for creating Amateur Radio Emergency Data Networks
  * Copyright (C) 2026 Tim Wilkinson
@@ -31,5 +30,9 @@
  * and be marked in reasonable ways as differentiate it from the original
  * version
  */
-%}
-{{_R("radio-and-antenna")}}
+
+srv.bus.listener("aredn.arednlink.resource", (name, event) => {
+    if (event.updated || event.removed) {
+        srv.sendtemplate("#u-mesh-summary", "mesh-summary");
+    }
+});

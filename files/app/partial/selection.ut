@@ -40,36 +40,15 @@
         <div class="icon mesh {{request.page === "mesh"}}"></div>
     </a>
     <hr>
-    {% const ip = (match(fs.readfile("/tmp/dnsmasq.d/supernode.conf"), /^#([^\n]+).*$/) || [])[1];
-    if (ip) { %}
-    <a class="app-mode" title="See what is on the cloud mesh from a supernode" href="{{auth.isAdmin ? "cloud" : `http://${ip}/a/mesh`}}">
-        <div class="icon cloudmesh {{request.page === "cloud"}}"></div>
-    </a>
-    <a class="browser-mode" title="See what is on the cloud mesh from a supernode" href="http://{{ip}}/a/mesh">
-        <div class="icon cloudmesh"></div>
-    </a>
-    {% } %}
-    {%
-    const map = uci.get("aredn", "@location[0]", "map");
-    const lat = uci.get("aredn", "@location[0]", "lat");
-    const lon = uci.get("aredn", "@location[0]", "lon");
-    const mapurl = lat && lon && map ? replace(replace(map, "(lat)", lat), "(lon)", lon) : null;
-    if (mapurl) {
-    %}
-    <a class="app-mode" title="Map of the mesh" href="map">
-        <div class="icon map {{request.page === "map"}}"></div>
-    </a>
-    <a class="browser-mode" title="Map of the mesh" href="{{mapurl}}">
-        <div class="icon map"></div>
-    </a>
-    {% } %}
-    {%
-    const apps = fs.lsdir("/www/cgi-bin/apps");
-    if (apps && length(apps) > 0) { %}
-        <div id="apps" hx-get="u-apps" hx-trigger="focus from:window, visibilitychange[document.visibilityState === 'visible'] from:document, every 30s [document.visibilityState === 'visible']" hx-sync="this:drop" hx-swap="innerHTML">
-        {{_R("apps")}}
-        </div>
-    {% } %}
+    <div id="u-selection-supernode">
+    {{_R("selection-supernode")}}
+    </div>
+    <div id="u-selection-map">
+    {{_R("selection-map")}}
+    </div>
+    <div id="u-selection-apps">
+    {{_R("selection-apps")}}
+    </div>
 </div>
 <div style="flex:1"></div>
 {{_R("tools")}}

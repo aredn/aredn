@@ -128,6 +128,7 @@ const myhostname = canonicalHostname(configuration.getName());
 const myip = configuration.getIP();
 const mylanip = uci.cursor().get("network", "lan", "ipaddr");
 const issupernode = uci.cursor().get("aredn", "@supernode[0]", "enable") == "1";
+const lbus = ubus.connect();
 
 // Clear old data
 fs.writefile("/tmp/lqm.info", '{"trackers":{},"hidden_nodes":[]}');
@@ -219,7 +220,7 @@ function main()
 
     updateConfig();
 
-    map(devices, device => {
+    for (let device in devices) {
         // We dont know any distances yet
         device.lastDistance = -1;
         device.lastReadDistance = -1;
@@ -246,6 +247,22 @@ function main()
         iwSet(device, `retry short ${default_short_retries} long ${default_long_retries}`);
         // Setup mac filters
         updateMacList(device, {});
+    }
+
+    // Monitor which trackers are being watched by the UI
+    lbus.listener("aredn.manager.web_push", (name, event) => {
+        if (event.opened) {
+            const tracker = trackers[substr(event.opened, 8)];
+            if (tracker) {
+                tracker.fast = true;
+            }
+        }
+        else if (event.closed) {
+            const tracker = trackers[substr(event.closed, 8)];
+            if (tracker) {
+                tracker.fast = false;
+            }
+        }
     });
 
     // Main loop
@@ -358,7 +375,7 @@ function main()
         }
 
         // Update stats for radios
-        map(devices, device => {
+        for (let device in devices) {
             const cnoise = hardware.getRadioNoise(device.wlan);
             if (cnoise < -70) {
                 noise = round(noise * noise_run_avg + cnoise * (1 - noise_run_avg));
@@ -396,7 +413,7 @@ function main()
                     track.connected_time = station.sta_info.connected_time;
                 }
             }
-        });
+        }
 
         // Update running averages
         for (let mac in trackers) {
@@ -479,7 +496,7 @@ function main()
                 refresh = true;
                 track.refresh = now - 1;
             }
-            else if (now > track.refresh && track.ipv6ll) {
+            else if ((now > track.refresh || track.fast) && track.ipv6ll) {
                 const p = fs.popen(`${UFETCH} -T ${connect_timeout} "http://[${track.ipv6ll}%${track.device}]/a/sysinfo?lqm=1" -O - 2> /dev/null`);
                 if (p) {
                     let info = null;
@@ -821,6 +838,9 @@ function main()
             // Last time we ran
             previousnow = now;
 
+            // Notify anyone interested
+            lbus.event("aredn.manager.lqm", { updated: true });
+
             // Done until the next iteration
             return waitForTicks(refresh ? 1 : 30, tick);
         };
@@ -830,5 +850,9 @@ function main()
 
     return waitForTicks(0, tick);
 }
+
+onShutdown(() => {
+    lbus.disconnect();
+});
 
 return waitForTicks(max(0, 30 - clock(true)[0]), main);

@@ -1,0 +1,12 @@
+{%
+const map_url = uci.get("aredn", "@location[0]", "map");
+if (map_url && inner.lat && inner.lon) {
+    const mapurl = replace(replace(map_url, "(lat)", inner.lat), "(lon)", inner.lon);
+%}
+<div class="location-image"><a href="{{mapurl}}" target="_blank"><iframe loading="lazy" src="{{mapurl}}"></iframe><div class="overlay"></div></a></div>
+<script>
+    (function(){
+        fetch("{{mapurl}}").catch(_ => document.querySelector(".dialog .location-image").style.display = "none");
+    })();
+</script>
+{% } %}
