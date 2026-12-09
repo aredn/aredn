@@ -136,11 +136,7 @@
         <div class="cols">
             <div class="heading"></div>
             <div class="heading ts cols stats">
-                {% if (!request.mobile) { %}
-                <div>rx</div><div>rtt</div><div>snr</div><div>n snr</div><div>errors</div><div>mbps</div><div>{{units.distanceUnit()}}</div>
-                {% } else { %}
-                <div>rx</div><div>errors</div>
-                {% } %}
+                <div>rx</div><div class="mn">rtt</div><div class="mn">snr</div><div class="mn">n snr</div><div>errors</div><div class="mn">mbps</div><div class="mn">{{units.distanceUnit()}}</div>
             </div>
         </div>
         {%
@@ -182,12 +178,7 @@
                         print(`<div class='h'><a onclick="event.stopPropagation()" href='http://${entry.name}.local.mesh'>${entry.name}</a></div>`);
                     }
                     print("<div class='ts cols stats'>");
-                    if (!request.mobile) {
-                        print(`<div>${lq}</div><div>${rtt}</div><div></div><div></div><div>${quality}</div><div></div><div></div>`);
-                    }
-                    else {
-                        print(`<div>${lq}</div><div>${quality}</div>`);
-                    }
+                    print(`<div>${lq}</div><div class="mn">${rtt}</div><div class="mn"></div><div class="mn"></div><div>${quality}</div><div class="mn"></div><div class="mn"></div>`);
                     print("</div></div>");
                 }
             }
@@ -268,10 +259,7 @@
                     print(`<div class='h'><a onclick="event.stopPropagation()" href='http://${entry.name}.local.mesh'>${entry.name}&nbsp;&nbsp;<div class="icon ${icon}"></div></a></div>`);
                 }
                 print("<div class='ts cols stats'>");
-                if (request.mobile) {
-                    print(`<div>${lq}</div><div>${quality}</div>`);
-                }
-                else if (tracker) {
+                if (tracker) {
                     let d = "-";
                     if ("distance" in tracker) {
                         d = units.meters2distance(tracker.distance);
@@ -282,10 +270,10 @@
                             d = sprintf("%.1f", d);
                         }
                     }
-                    print(`<div>${lq}</div><div>${rtt}</div><div>${tracker.snr || "-"}</div><div>${tracker.rev_snr || "-"}</div><div>${quality}</div><div>${calcBitrate(tracker)}</div><div>${d}</div>`);
+                    print(`<div>${lq}</div><div class="mn">${rtt}</div><div class="mn">${tracker.snr || "-"}</div><div class="mn">${tracker.rev_snr || "-"}</div><div>${quality}</div><div class="mn">${calcBitrate(tracker)}</div><div class="mn">${d}</div>`);
                 }
                 else {
-                    print(`<div>${lq}</div><div></div><div></div><div></div><div></div><div></div><div></div>`);
+                    print(`<div>${lq}</div><div class="mn"></div><div class="mn"></div><div class="mn"></div><div></div><div class="mn"></div><div class="mn"></div>`);
                 }
                 print("</div></div>");
             }

@@ -35,7 +35,6 @@ import * as fs from "fs";
 import * as uci from "uci";
 import * as configuration from "aredn.configuration";
 import * as hardware from "aredn.hardware";
-import * as lqm from "aredn.lqm";
 import * as radios from "aredn.radios";
 
 function parseMessages(nodename, msgs, text)

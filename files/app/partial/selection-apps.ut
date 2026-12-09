@@ -1,0 +1,31 @@
+{%
+const apps = fs.lsdir("/www/cgi-bin/apps");
+if (apps && length(apps) > 0) {
+    let first = true;
+    print('<div id="apps">');
+    for (let i = 0; i < length(apps); i++) {
+        const name = apps[i];
+        if (substr(name, 0, 1) !== ".") {
+            const index = auth.isAdmin ? (fs.stat(`/www/cgi-bin/apps/${name}/admin`) ? "admin" : fs.stat(`/www/cgi-bin/apps/${name}/user`) ? "user" : null) : fs.stat(`/www/cgi-bin/apps/${name}/user`) ? "user" : null;
+            if (index) {
+                if (first) {
+                    first = false;
+                    %}<hr>{%
+                }
+                let color = "";
+                let badge = auth.isAdmin ? fs.readfile(`/tmp/apps/${name}/badge`) : null;
+                if (badge) {
+                    badge = configuration.escapeString(replace(badge, "\n", ""));
+                    const badgecolor = match(fs.readfile(`/tmp/apps/${name}/badge-color`) ?? "", /^#(......)/);
+                    if (badgecolor) {
+                        color = `style="background-color:#${badgecolor[1]}"`;
+                    }
+                }
+                %}<a class="app-user" title="Launch {{name}} app" target="_blank" href="/cgi-bin/apps/{{name}}/{{index}}"><img class="icon" src="/apps/{{name}}/icon.svg">{{badge ? `<div ${color}>${trim(badge)}</div>` : ""}}</a>{%
+            }
+        }
+    }
+    print("</div>");
+} else {
+    print("<span></span>");
+} %}

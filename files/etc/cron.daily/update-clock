@@ -52,6 +52,7 @@ do
     if $(ntpd -n -q -p ${candidate}); then
         echo -n "ntp" > /tmp/timesync
         logger -p notice -t update-time "Update clock from ${candidate}"
+        ubus send aredn.clock "{\"sync\":\"ntp\",\"peer\":\"$candidate\"}"
         exit 0
     fi
 done
@@ -63,6 +64,7 @@ do
     if $(ntpd -n -q -p ${candidate}); then
         echo -n "ntp" > /tmp/timesync
         logger -p notice -t update-time "Update clock from ${candidate}"
+        ubus send aredn.clock "{\"sync\":\"ntp\",\"peer\":\"$candidate\"}"
         exit 0
     fi
 done

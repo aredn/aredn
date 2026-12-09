@@ -1,7 +1,6 @@
-{%
 /*
  * Part of AREDN® -- Used for creating Amateur Radio Emergency Data Networks
- * Copyright (C) 2025 Tim Wilkinson
+ * Copyright (C) 2026 Tim Wilkinson
  * See Contributors file for additional contributors
  *
  * This program is free software: you can redistribute it and/or modify
@@ -31,5 +30,16 @@
  * and be marked in reasonable ways as differentiate it from the original
  * version
  */
-%}
-{{_R("apps")}}
+
+const uci = this.uci;
+
+srv.bus.listener("aredn.configuration", (name, event) => {
+    switch (event.changed) {
+        case "aredn.@notes[0].private":
+        case "setup.globals.description_node":
+            srv.sendtemplate("#u-basics", "basics");
+            break;
+        default:
+            break;
+    }
+});

@@ -1,0 +1,16 @@
+{%
+const map = uci.get("aredn", "@location[0]", "map");
+const lat = uci.get("aredn", "@location[0]", "lat");
+const lon = uci.get("aredn", "@location[0]", "lon");
+const mapurl = lat && lon && map ? replace(replace(map, "(lat)", lat), "(lon)", lon) : null;
+if (mapurl) {
+%}
+<a class="app-mode" title="Map of the mesh" href="map">
+    <div class="icon map {{request?.page === "map"}}"></div>
+</a>
+<a class="browser-mode" title="Map of the mesh" href="{{mapurl}}">
+    <div class="icon map"></div>
+</a>
+{% } else { %}
+<span></span>
+{% } %}

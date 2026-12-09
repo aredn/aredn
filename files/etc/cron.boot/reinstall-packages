@@ -34,6 +34,7 @@
 
 import * as fs from "fs";
 import * as uci from "uci";
+import * as ubus from "ubus";
 
 const packageStore = "/etc/package_store";
 const packageCatalog = `${packageStore}/catalog.json`;
@@ -93,3 +94,5 @@ if (fs.access(packageCatalog)) {
 
 // Don't do this again
 fs.unlink("/etc/cron.boot/reinstall-packages");
+
+ubus.connect().event("aredn.package", { reinstalled: true });

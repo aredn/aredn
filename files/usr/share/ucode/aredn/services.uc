@@ -34,6 +34,7 @@
 
 import * as fs from "fs";
 import * as uci from "uci";
+import * as ubus from "ubus";
 import * as socket from "socket";
 import * as io from "io";
 import * as configuration from "aredn.configuration";
@@ -517,4 +518,19 @@ export function watch(type)
             fd.close();
         }
     };
+};
+
+let bus;
+
+export function setAppBadge(appname, value)
+{
+    value = `${value}`;
+    const file = `/tmp/apps/${appname}/badge`;
+    if (fs.readfile(file) !== value) {
+        fs.writefile(file, value);
+        if (!bus) {
+            bus = ubus.connect();
+        }
+        bus.event("aredn.app.badge", { name: appname, badge: value });
+    }
 };

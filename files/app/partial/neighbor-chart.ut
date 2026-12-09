@@ -1,0 +1,101 @@
+{%
+/*
+ * Part of AREDN® -- Used for creating Amateur Radio Emergency Data Networks
+ * Copyright (C) 2024-2026 Tim Wilkinson
+ * See Contributors file for additional contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation version 3 of the License.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Additional Terms:
+ *
+ * Additional use restrictions exist on the AREDN® trademark and logo.
+ * See AREDNLicense.txt for more info.
+ *
+ * Attributions to the AREDN® Project must be retained in the source code.
+ * If importing this code into a new or existing project attribution
+ * to the AREDN® project must be added to the source code.
+ *
+ * You must not misrepresent the origin of the material contained within.
+ *
+ * Modified versions must be modified to attribute to the original source
+ * and be marked in reasonable ways as differentiate it from the original
+ * version
+ */
+%}
+{%
+let snr = `/tmp/snrlog/${inner}`;
+if (fs.access(snr)) {
+    let signal = "<polyline class='signal' points='";
+    let noise = "<polyline class='noise' points='";
+    let hints = "";
+    const f = fs.open(snr);
+    if (f) {
+        const s = [];
+        const re = /^([^,]+),([-0-9]+),([-0-9]+),([-0-9]+),([-0-9\.]+),([-0-9]+),([-0-9\.]+)$/;
+        for (let l = f.read("line"); length(l); l = f.read("line")) {
+            const m = match(trim(l), re);
+            if (m) {
+                push(s, m);
+            }
+        }
+        if (length(s) > 90) {
+            const l = length(s);
+            const c = l / 90;
+            for (let i = 0; i < 90; i++) {
+                s[i] = s[int((i + 1) * c) - 1];
+            }
+            splice(s, 90);
+        }
+        const slength = length(s);
+        const slength2 = slength * 0.75;
+        const step = 180.0 / slength;
+        let o = 10.0;
+        let i;
+        for (i = 0; i < slength2; i++) {
+            signal += `${o},${10.0 + (s[i][2] / -120.0 * 80.0)} `;
+            noise += `${o},${10.0 + (s[i][3] / -120.0 * 80.0)} `;
+            const hx = o + 4;
+            hints += `<g><rect width="${step}" height="85" x="${o - step / 2}" y="5"></rect><text y="10"><tspan x="${hx}">${s[i][1]}</tspan><tspan x="${hx}" dy="6px">Signal: ${s[i][2]} dBm</tspan><tspan x="${hx}" dy="6px">Noise: ${s[i][3]} dBm</tspan></text></g>`;
+            o += step;
+        }
+        for (; i < slength; i++) {
+            signal += `${o},${10.0 + (s[i][2] / -120.0 * 80.0)} `;
+            noise += `${o},${10.0 + (s[i][3] / -120.0 * 80.0)} `;
+            const hx = o + 4;
+            const hx2 = o - 4;
+            hints += `<g class="r"><rect width="${step}" height="85" x="${o - step / 2}" y="5"></rect><text y="10"><tspan x="${hx2}">${s[i][1]}</tspan><tspan x="${hx2}" dy="6px">Signal: ${s[i][2]} dBm</tspan><tspan x="${hx2}" dy="6px">Noise: ${s[i][3]} dBm</tspan></text></g>`;
+            o += step;
+        }
+        f.close();
+    }
+    signal += "' />";
+    noise += "' />";
+%}
+<div id="neighbor-device-chart">
+    <svg viewBox="0 0 200 100" preserveAspectRatio="meet">
+        <g class="frame">
+            <polyline points="10,10 10,90 190,90" />
+            <text x="9" y="4">dBm</text>
+            <text x="8" y="10">0</text>
+            <text x="8" y="23">-20</text>
+            <text x="8" y="37">-40</text>
+            <text x="8" y="50">-60</text>
+            <text x="8" y="63">-80</text>
+            <text x="8" y="77">-100</text>
+            <text x="8" y="90">-120</text>
+        </g>
+        <g class="data">{{signal}}{{noise}}</g>
+        <g class="hints">{{hints}}</g>
+    </svg>
+</div>
+{% } %}

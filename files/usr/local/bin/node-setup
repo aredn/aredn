@@ -34,6 +34,7 @@
 
 import * as fs from "fs";
 import * as uci from "uci";
+import * as ubus from "ubus";
 import * as hardware from "aredn.hardware";
 import * as network from "aredn.network";
 import * as services from "aredn.services";
@@ -1247,6 +1248,7 @@ if (sf) {
 const restarters = {
     "aredn": {
         "aredn.@supernode[0].enable": "reboot",
+        "aredn.@supernode[0].support": "ubus-only",
         "aredn.@watchdog[0].enable": "hw_watchdog",
         "aredn.@beacon[0].enable": "fccid",
         "aredn.@remoterf[0].enable": "remote_rf",
@@ -1254,6 +1256,9 @@ const restarters = {
         "aredn.@wan[0].ssh_access": "firewall",
         "aredn.@poe[0].passthrough": "poe",
         "aredn.@usb[0].passthrough": "pou",
+        "aredn.@wan[0].ssh_access": "ubus-only",
+        "aredn.@wan[0].web_access": "ubus-only",
+        "aredn.@wan[0].telnet_access": "ubus-only",
         "aredn.@wan[0].lan_dhcp_route": [ "network-hard", "babel", "firewall" ],
         "aredn.@wan[0].mesh_to_local_wan": [ "network-hard", "babel", "wan_monitor" ],
         "aredn.@wan[0].lan_to_remote_wan": [ "network-hard", "babel" ],
@@ -1264,7 +1269,16 @@ const restarters = {
         "aredn.@wan[0].monitor2": "wan_monitor",
         "aredn.@babel[0].protocol_buffer_size": "babel",
         "aredn.@babel[0].lan_radio": "babel",
-        "aredn.@downloads[0].packages_default": "reboot"
+        "aredn.@downloads[0].packages_default": "reboot",
+        "aredn.@location[0].lat": "ubus-only",
+        "aredn.@location[0].lon": "ubus-only",
+        "aredn.@location[0].azimuth": "ubus-only",
+        "aredn.@location[0].antenna": "ubus-only",
+        "aredn.@remotelog[0].url": "ubus-only",
+        "aredn.@watchdog[0].enable": "ubus-only",
+        "aredn.@wireless_watchdog[0].enable": "ubus-only",
+        "aredn.@iperf[0].enable": "ubus-only",
+        "aredn.@notes[0].private": "ubus-only"
     },
     "babel": "babel",
     "dhcp": "dnsmasq",
@@ -1272,12 +1286,15 @@ const restarters = {
     "firewall": "firewall",
     "network": [ "network", "remote_rf" ],
     "setup": {
+        "setup.globals.description_node": "ubus-only",
         "setup.globals.dmz_mode": "reboot",
         "setup.globals.dmz_lan_ip": "reboot",
         "setup.globals.dmz_lan_mask": "reboot",
         "setup.globals.lan_dhcp": [ "lan_monitor", "babel" ],
         "setup.globals.lan_ip": "reboot",
         "setup.globals.lan_mask": "reboot",
+        "setup.globals.wan_proto": "ubus-only",
+        "setup.globals.time_zone_name": "ubus-only",
         "setup.@ntp[0].period": (o, n) => {
             switch (n) {
                 case "continually":
@@ -1301,7 +1318,11 @@ const restarters = {
         },
         "setup.globals.radio0_channels": "wireless",
         "setup.globals.radio1_channels": "wireless",
-        "setup.globals.wan_proto": "wan_monitor"
+        "setup.globals.wan_proto": "wan_monitor",
+        "setup.dhcpreservations.reservation": "ubus-only",
+        "setup.dhcptags.tag": "ubus-only",
+        "setup.dhcpoptions.option": "ubus-only",
+        "setup.services.service": "ubus-only",
     },
     "system": [ "log", "system", "ntp", "uhttpd" ],
     "wireguard": {
@@ -1338,6 +1359,9 @@ for (let file in restarters) {
     }
 }
 
+const bus = ubus.connect();
+const uchanges = {};
+
 // Get the new config files
 const nfiles = {};
 map(fs.lsdir("/tmp/new_config"), file => nfiles[file] = true);
@@ -1357,6 +1381,7 @@ const oc = uci.cursor();
 for (let file in nfiles) {
     const ffile = `/tmp/new_config/${file}`;
     if (filecopy(ffile, `/etc/config/${file}`)) {
+        uchanges[file] = true;
         let r = restarters[file];
         if (!r) {
             r = { "any": "reboot" };
@@ -1367,10 +1392,13 @@ for (let file in nfiles) {
         for (let p in r) {
             const p3 = split(p, ".");
             if (p === "any" || sprintf("%J", specials[p]) != sprintf("%J", oc.get(p3[0], p3[1], p3[2]))) {
+                uchanges[p] = true;
                 const c = r[p];
                 switch (type(c)) {
                     case "string":
-                        changes[c] = true;
+                        if (c !== "ubus-only") {
+                            changes[c] = true;
+                        }
                         break;
                     case "array":
                         map(c, k => changes[k] = true);
@@ -1399,6 +1427,13 @@ for (let k in changes) {
     if (changes[k]) {
         fs.mkdir("/tmp/reboot-required");
         fs.writefile(`/tmp/reboot-required/${k}`, `${changes[k]}`);
+    }
+}
+
+// Send change events
+for (let changed in uchanges) {
+    if (changed !== "any") {
+        bus.event("aredn.configuration", { changed: changed });
     }
 }
 

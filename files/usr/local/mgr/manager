@@ -1,7 +1,7 @@
 #!/usr/bin/ucode
 /*
  * Part of AREDN® -- Used for creating Amateur Radio Emergency Data Networks
- * Copyright (C) 2025 Tim Wilkinson
+ * Copyright (C) 2025-2026 Tim Wilkinson
  * See Contributors file for additional contributors
  *
  * This program is free software: you can redistribute it and/or modify
@@ -42,6 +42,7 @@ import * as ubus from "ubus";
 import * as nl80211 from "nl80211";
 import * as rtnl from "rtnl";
 import * as struct from "struct";
+import * as digest from "digest";
 import * as configuration from "aredn.configuration";
 import * as hardware from "aredn.hardware";
 import * as babel from "aredn.babel";
@@ -49,6 +50,9 @@ import * as radios from "aredn.radios";
 import * as network from "aredn.network";
 import * as lqm from "aredn.lqm";
 import * as services from "aredn.services";
+import * as units from "aredn.units";
+import * as messages from "aredn.messages";
+import * as mesh from "aredn.mesh";
 
 const root = "/usr/local/mgr/";
 const restarters = "/tmp/mgr/";
@@ -66,6 +70,8 @@ for (;;) {
 }
 dir.close();
 
+const bus = ubus.connect();
+
 fs.mkdir(restarters);
 map(fs.lsdir(restarters), n => fs.unlink(`${restarters}${n}`));
 
@@ -77,6 +83,7 @@ function fn(task) {
             case "I":
             case "I2":
                 log.syslog(log.LOG_NOTICE, task.state == "I" ? "Starting task" : "Restarting task");
+                bus.event("aredn.manager", { task: task.name, state: task.state == "I" ? "start" : "restart" });
                 task.state = "R";
                 task.ctx = {
                     log: log,
@@ -85,9 +92,12 @@ function fn(task) {
                     socket: socket,
                     math: math,
                     ubus: ubus,
+                    bus: bus,
+                    uloop: uloop,
                     nl80211: nl80211,
                     rtnl: rtnl,
                     struct: struct,
+                    digest: digest,
                     configuration: configuration,
                     hardware: hardware,
                     babel: babel,
@@ -95,8 +105,17 @@ function fn(task) {
                     network: network,
                     lqm: lqm,
                     services: services,
+                    units: units,
+                    messages: messages,
+                    mesh: mesh,
                     waitForTicks: function(ticks, next) {
-                        task.task.set(ticks * 1000);
+                        if (ticks === null) {
+                            task.task.cancel();
+                            task.run = function(){};
+                        }
+                        else {
+                            task.task.set(ticks * 1000);
+                        }
                         if (next) {
                             task.run = next;
                         }
@@ -110,6 +129,7 @@ function fn(task) {
                         task.ctx = null;
                         task.run = null;
                         task.shutdown = null;
+                        bus.event("aredn.manager", { task: task.name, state: "stop" });
                         return null;
                     },
                     onShutdown: function(fn) {
@@ -122,6 +142,9 @@ function fn(task) {
                     task.run = call(fn, task.ctx, task.ctx);
                     if (!task.run && task.ctx) {
                         task.ctx.exitApp();
+                    }
+                    else {
+                        bus.event("aredn.manager", { task: task.name, state: "running" });
                     }
                 }
                 catch (e) {

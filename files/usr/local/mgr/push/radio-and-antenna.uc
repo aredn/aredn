@@ -1,7 +1,6 @@
-{%
 /*
  * Part of AREDN® -- Used for creating Amateur Radio Emergency Data Networks
- * Copyright (C) 2024 Tim Wilkinson
+ * Copyright (C) 2026 Tim Wilkinson
  * See Contributors file for additional contributors
  *
  * This program is free software: you can redistribute it and/or modify
@@ -31,5 +30,11 @@
  * and be marked in reasonable ways as differentiate it from the original
  * version
  */
-%}
-{{_R("local-and-neighbor-devices")}}
+
+const uci = this.uci;
+
+srv.bus.listener("aredn.manager.lqm", (name, event) => {
+    if (event.updated) {
+        srv.sendtemplate("#u-radio-and-antenna", "radio-and-antenna");
+    }
+});

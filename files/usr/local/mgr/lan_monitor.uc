@@ -69,6 +69,7 @@ function main()
         last_services = services;
         update = true;
         fs.writefile("/etc/arednlink/services", services);
+        bus.event("aredn.manager.lan_monitor", { updated: "services" });
     }
     if (update) {
         system("/usr/local/bin/arednlink-update");

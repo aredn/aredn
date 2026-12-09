@@ -109,6 +109,7 @@ do
     elif [ -x /etc/init.d/$srv ]; then
       /etc/init.d/$srv restart > /dev/null 2>&1
     fi
+    /bin/ubus send aredn.service "{\"restart\":\"$srv\"}"
     rm -f $ROOT/$srv
   fi
 done

@@ -34,6 +34,7 @@
 
 import * as fs from "fs";
 import * as uci from "uci";
+import * as ubus from "ubus";
 
 const updateHour = 13; // Run at ~1pm UTC
 const currentReleases = "/etc/current_releases";
@@ -69,7 +70,11 @@ if (doVersionUpdate) {
         p.close();
     }
     if (releaseVersion && nightlyVersion) {
-        fs.writefile(currentReleases, `${releaseVersion} ${nightlyVersion}`);
+        const data = `${releaseVersion} ${nightlyVersion}`;
+        if (fs.readfile(currentReleases) !== data) {
+            fs.writefile(currentReleases, data);
+            ubus.connect().event("aredn.firmware.update", { available: true, release: releaseVersion, nightly: nightlyVersion });
+        }
         fs.unlink(firmwareList);
     }
 }
