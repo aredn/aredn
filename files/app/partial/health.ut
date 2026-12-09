@@ -56,18 +56,123 @@
     let tz = "time";
     const tf = fs.popen("exec /bin/date +%Z");
     if (tf) {
-        tz = `${lc(trim(tf.read("all")))}`;
+        tz = `${uc(trim(tf.read("all")))}`;
         tf.close();
     }
-    const tmsource = fs.readfile("/tmp/timesync");
+    // The native marker is the last source, not proof of current synchronization.
+    const tmsource = trim(fs.readfile("/tmp/timesync") || "");
+    const now = clock(true)[0];
+    const markerMtime = tmsource ? fs.stat("/tmp/timesync")?.mtime : null;
+    function readStatus(path) {
+        const data = fs.readfile(path);
+        if (data === null) return null;
+        try {
+            const record = json(data);
+            return type(record) === "object" ? record : {};
+        }
+        catch (e) {
+            return {};
+        }
+    }
+    function fresh(record, seconds) {
+        return type(record?.checked_uptime) === "int" && record.checked_uptime >= 0 &&
+            record.checked_uptime <= now && now - record.checked_uptime <= seconds;
+    }
+    function verified(record) {
+        return type(record?.sync_uptime) === "int" && record.sync_uptime >= 0 &&
+            record.sync_uptime <= record.checked_uptime &&
+            type(record.sync_epoch) === "int" && record.sync_epoch > 0;
+    }
+    function validEndpoint(endpoint) {
+        return type(endpoint) === "string" && length(endpoint) > 0 &&
+            length(endpoint) <= 255 && !match(endpoint, /[\r\n]/);
+    }
+    function matchesMarker(record, kind) {
+        return record?.version === 2 && record.kind === kind && fresh(record, now) &&
+            type(markerMtime) === "int" && record.marker_mtime === markerMtime;
+    }
+    // Only endpoint characters are allowed into a public hint attribute.
+    function endpointHint(endpoint) {
+        return validEndpoint(endpoint) ?
+            "; source: " + replace(endpoint, /[^a-zA-Z0-9_.:%\/-]/g, "?") : "";
+    }
+    const gpsEnabled = uci.get("aredn", "@time[0]", "gps_enable") === "1";
+    const gps = gpsEnabled ? readStatus("/tmp/gps-lock.json") : null;
+    const gpsstate = !gpsEnabled ? null : gps === null ? "pending" :
+        fresh(gps, gps.discovery === true && gps.state === "error" ? 690 : 90) && type(gps.reason) === "string" &&
+        (gps.state === "locked" || gps.state === "pending" || gps.state === "error") ? gps.state : "unknown";
+    const gpsclass = gpsstate === "unknown" ? "pending" : gpsstate;
+    const gpslabel = gpsstate === "locked" ? "LOCK" : gpsstate === "pending" ? "WAIT" :
+        gpsstate === "error" ? "ERROR" : "UNKNOWN";
+    const gpsdetail = (gpsstate === "locked" ? "GPS receiver has a fix" :
+        gpsstate === "pending" ? "Waiting for GPS" : gpsstate === "error" ? "GPS receiver error" :
+        "GPS receiver status unknown") + endpointHint(gps?.source?.endpoint);
+    let timeStatus = "STATUS UNKNOWN";
+    let timeClass = "pending";
+    let timeHover = "No verified clock update recorded";
+    if (tmsource === "ntp") {
+        timeStatus = "LAST SYNC · NTP";
+        timeHover = "Last source: NTP; current synchronization not verified";
+        const ntp = readStatus("/tmp/time-sync-status.json");
+        if (matchesMarker(ntp, "ntp")) {
+            if (ntp.mode === "oneshot" && validEndpoint(ntp.endpoint) && fresh(ntp, 86400) && verified(ntp) &&
+                now - ntp.sync_uptime <= 86400) {
+                timeClass = "locked";
+                timeHover = "Last one-shot NTP update succeeded" + endpointHint(ntp.endpoint);
+            }
+            else if (ntp.mode === "daemon" && ntp.endpoint === null && fresh(ntp, 900) && type(ntp.stratum) === "int") {
+                const synced = ntp.stratum >= 1 && ntp.stratum < 16;
+                timeStatus = synced ? "SYNCED · NTP" : "UNSYNCED · NTP";
+                timeClass = synced ? "locked" : "error";
+                timeHover = synced ? "NTP daemon reports synchronized" : "NTP daemon reports unsynchronized";
+            }
+        }
+    }
+    else if (tmsource === "pc") {
+        // The native PC marker records a manual time-setting request, not
+        // continuous synchronization or a verified clock-setting result.
+        timeStatus = "PC";
+        timeHover = "Time from PC: manual browser clock update; not continuous synchronization";
+    }
+    else if (tmsource === "gps" || tmsource === "network gps" || (!tmsource && gpsEnabled)) {
+        const update = tmsource ? readStatus("/tmp/gps-time-sync-status.json") : null;
+        const sameMarker = matchesMarker(update, "gps") && update.source === tmsource && validEndpoint(update.endpoint);
+        const success = sameMarker && update.outcome === "success" && verified(update);
+        if ((sameMarker && update.outcome === "failed") || gpsstate === "error") {
+            timeStatus = "ERROR · GPS";
+            timeClass = "error";
+            timeHover = sameMarker && update.outcome === "failed" ? "GPS clock update failed" : gpsdetail;
+        }
+        else if (gpsstate === "locked") {
+            const synced = success && now - update.sync_uptime <= 690 && update.endpoint === gps?.source?.endpoint;
+            timeStatus = synced ? "LOCKED · GPS" : "GPS FIX";
+            timeClass = synced ? "locked" : "pending";
+            timeHover = synced ? "GPS clock update succeeded; receiver has a fix" + endpointHint(update.endpoint) :
+                gpsdetail + "; clock update not verified";
+        }
+        else if (gpsstate === "pending") {
+            timeStatus = "WAITING · GPS";
+            timeHover = gpsdetail;
+        }
+        else if (tmsource) {
+            timeStatus = success ? "LAST SYNC · GPS" : "GPS · UNVERIFIED";
+            timeHover = success ? "Last GPS clock update succeeded; receiver status unknown" : "Last source: GPS; update not verified";
+            timeHover += endpointHint(update?.endpoint);
+        }
+    }
 %}
 <div class="ctrl" hx-get="status/e/time" hx-target="#ctrl-modal">
-    {% if (uci.get("aredn", "@time[0]", "military") === "1") { %}
-    <div class="t">{{sprintf("%02d:%02d", tm.hour, tm.min)}}</div>
-    {% } else { %}
-    <div class="t">{{tm.hour === 0 ? "12" : tm.hour > 12 ? tm.hour - 12 : tm.hour}}:{{sprintf("%02d", tm.min)}} {{tm.hour >= 12 ? "pm" : "am"}}</div>
+    <div class="t time-status-line">
+        {% if (uci.get("aredn", "@time[0]", "military") === "1") { %}
+        <span class="time-value">{{sprintf("%02d:%02d", tm.hour, tm.min)}}</span>
+        {% } else { %}
+        <span class="time-value">{{tm.hour === 0 ? "12" : tm.hour > 12 ? tm.hour - 12 : tm.hour}}:{{sprintf("%02d", tm.min)}} {{tm.hour >= 12 ? "pm" : "am"}}</span>
+        {% } %}
+        <span class="t time-zone">{{tz}}</span><span class="time-sync-status {{timeClass}}" title="{{timeHover}}">{{timeStatus}}</span>
+    </div>
+    {% if (gpsEnabled && (tmsource === "ntp" || tmsource === "pc")) { %}
+    <div class="s"><span class="gps-lock-status {{gpsclass}}" title="{{gpsdetail}}">GPS {{gpslabel}}</span></div>
     {% } %}
-    <div class="s">{{tz}}{{tmsource ? " (" + tmsource + ")" : ""}}</div>
 </div>
 <div class="noctrl">
     <div class="t">{{uptime}}</div>

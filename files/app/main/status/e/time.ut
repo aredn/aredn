@@ -78,8 +78,13 @@ if (request.env.REQUEST_METHOD === "PUT") {
     if ("time_from_pc" in request.args) {
         const t = int(request.args.time_from_pc);
         if (t > 1577836800 && t < 4102444800) {
-            system(`/bin/date -s @${t} > /dev/null 2>&1`);
-            fs.writefile("/tmp/timesync", "pc");
+            if (system(`/bin/date -s @${t} > /dev/null 2>&1`) === 0) {
+                // Discard an older receipt even if the new metadata write fails.
+                fs.unlink("/tmp/pc-time-sync-status.json");
+                if (fs.writefile("/tmp/timesync", "pc") === 2) {
+                    require("aredn.timestatus").recordPc();
+                }
+            }
         }
     }
     configuration.saveSettings();
@@ -110,6 +115,17 @@ switch (uciMesh.get("aredn", "@ntp[0]", "period")) {
         ntp_mode = "0";
         break;
 }
+
+const gpsEnabled = uci.get("aredn", "@time[0]", "gps_enable") === "1";
+const gps = gpsEnabled ? require("aredn.gpslock").current() : null;
+const timestatus = require("aredn.timestatus");
+const status = timestatus.current(gps);
+const lastSync = status.lastSync?.time ? status.lastSync.time + (status.lastSync.label ? " (GPS history)" : "") : "Not recorded";
+const activeMode = uci.get("aredn", "@ntp[0]", "period");
+const configuredMode = activeMode === "continually" ? "Continual" : activeMode === "daily" ? "Daily" :
+    activeMode === "hourly" ? "Hourly" : "Not recorded";
+const gpsConnection = !gpsEnabled ? "Disabled" : gps?.source?.kind === "local" ? "Local" :
+    gps?.source?.kind === "network" ? "Network" : "Unknown";
 %}
 <div class="dialog">
     {{_R("dialog-header", "Time")}}
@@ -205,6 +221,79 @@ switch (uciMesh.get("aredn", "@ntp[0]", "period")) {
         </div>
         {{_H("Pressing Sync will display the current browser time. The node's time will be set to this when the dialog is closed.
         Cancel the dialog to cancel the sync and keep the current node time.")}}
+        <hr>
+        <div class="o">Time status</div>
+        <div class="time-status-details">
+            <div class="cols">
+                <div class="i">
+                    <div>{{timestatus.escapeHtml(status.clockSource)}}</div>
+                    <div>clock source</div>
+                </div>
+                <div class="i">
+                    <div>{{timestatus.escapeHtml(status.clockUpdate)}}</div>
+                    <div>last clock update</div>
+                </div>
+            </div>
+            <div class="cols">
+                <div class="i">
+                    <div>{{timestatus.escapeHtml(lastSync)}}</div>
+                    <div>last synchronization</div>
+                </div>
+                <div class="i">
+                    <div>{{timestatus.escapeHtml(status.lastSync?.age || "Not recorded")}}</div>
+                    <div>synchronization age</div>
+                </div>
+            </div>
+        </div>
+        <hr>
+        <div class="o">GPS</div>
+        <div class="time-status-details">
+            <div class="cols">
+                <div class="i">
+                    <div>{{gpsConnection}}</div>
+                    <div>connection</div>
+                </div>
+                <div class="i">
+                    <div>{{timestatus.escapeHtml(gps?.source?.endpoint || "-")}}</div>
+                    <div>receiver</div>
+                </div>
+            </div>
+            <div class="cols">
+                <div class="i">
+                    <div>{{timestatus.escapeHtml(gpsEnabled ? gps?.reason || "Not recorded" : "Disabled")}}</div>
+                    <div>receiver status</div>
+                </div>
+                <div class="i">
+                    <div>{{timestatus.escapeHtml(gpsEnabled ? status.gpsAge : "-")}}</div>
+                    <div>last observation</div>
+                </div>
+            </div>
+        </div>
+        <hr>
+        <div class="o">NTP</div>
+        <div class="time-status-details">
+            <div class="cols">
+                <div class="i">
+                    <div>{{timestatus.escapeHtml(status.ntp?.endpoint || "-")}}</div>
+                    <div>server</div>
+                </div>
+                <div class="i">
+                    <div>{{timestatus.escapeHtml(status.ntp?.mode && status.ntp.mode !== "Not recorded" ? status.ntp.mode : configuredMode + (configuredMode === "Not recorded" ? "" : " (configured)"))}}</div>
+                    <div>update mode</div>
+                </div>
+            </div>
+            <div class="cols">
+                <div class="i">
+                    <div>{{timestatus.escapeHtml(status.ntp?.stratum || "-")}}</div>
+                    <div>stratum</div>
+                </div>
+                <div class="i">
+                    <div>{{timestatus.escapeHtml(status.ntp?.age || "-")}}</div>
+                    <div>last observation</div>
+                </div>
+            </div>
+        </div>
+        {{_H("Status is captured when this dialog opens. Close and reopen to refresh. GPS receiver lock does not indicate measured clock accuracy. The NTP daemon may not report its selected server or exact synchronization time.")}}
     </div>
     {{_R("dialog-footer")}}
     <script>
