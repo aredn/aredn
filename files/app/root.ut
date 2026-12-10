@@ -724,6 +724,9 @@ global.handle_request = function(env)
         }
         else if (substr(rpath, -4) === ".svg") {
             uhttpd.send("Content-Type: image/svg+xml\r\n");
+            if (config.resourcehash && pathinfo === "/img/favicon.svg") {
+                cachecontrol = "max-age=604800";
+            }
         }
         const res = fs.readfile(gzrpath);
         uhttpd.send(`Cache-Control: ${cachecontrol}\r\nContent-Length: ${length(res)}\n`);
@@ -753,6 +756,9 @@ global.handle_request = function(env)
         }
         else if (substr(rpath, -5) === ".json") {
             uhttpd.send("Content-Type: application/json\r\n");
+            if (config.resourcehash && pathinfo === "/manifest.json") {
+                cachecontrol = "max-age=86400";
+            }
         }
         const res = fs.readfile(rpath);
         uhttpd.send(`Cache-Control: ${cachecontrol}\r\nContent-Length: ${length(res)}\n`);
