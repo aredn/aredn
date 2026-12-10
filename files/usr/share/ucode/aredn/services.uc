@@ -525,6 +525,11 @@ let bus;
 export function setAppBadge(appname, value)
 {
     value = `${value}`;
+    if (!fs.access(`/tmp/apps/${appname}`)) {
+        fs.mkdir("/tmp");
+        fs.mkdir("/tmp/apps");
+        fs.mkdir(`/tmp/apps/${appname}`);
+    }
     const file = `/tmp/apps/${appname}/badge`;
     if (fs.readfile(file) !== value) {
         fs.writefile(file, value);
