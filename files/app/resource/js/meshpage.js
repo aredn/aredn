@@ -3,12 +3,7 @@
 
 const search = document.querySelector("#meshfilter input");
 const help = document.getElementById("meshpage-help");
-let page = document.getElementById("meshpage");
-if (!page) {
-    page = document.createElement("div");
-    page.id = "meshpage";
-    (document.getElementById("main") || document.getElementById("m-main")).appendChild(page);
-}
+let page;
 
 let filtering;
 let cfilter;
@@ -130,6 +125,12 @@ window.meshRender = function(first)
                 </div></div>${srv == "" ? "" : '<div class="services">' + srv + '</div>'}</div>${lanview ? '<div class="lanhosts">' + lanview + '</div>' : ''}</div>`;
             }
         }
+    }
+    page = document.getElementById("meshpage");
+    if (!page) {
+        page = document.createElement("div");
+        page.id = "meshpage";
+        (document.getElementById("main") || document.getElementById("m-main")).appendChild(page);
     }
     page.innerHTML = data + "</div>";
     if (first) {
