@@ -522,20 +522,33 @@ export function watch(type)
 
 let bus;
 
-export function setAppBadge(appname, value)
+export function setAppBadge(appname, value, color)
 {
-    value = `${value}`;
     if (!fs.access(`/tmp/apps/${appname}`)) {
         fs.mkdir("/tmp");
         fs.mkdir("/tmp/apps");
         fs.mkdir(`/tmp/apps/${appname}`);
     }
     const file = `/tmp/apps/${appname}/badge`;
-    if (fs.readfile(file) !== value) {
-        fs.writefile(file, value);
-        if (!bus) {
-            bus = ubus.connect();
+    const colorfile =  `/tmp/apps/${appname}/badge-color`;
+    if (value !== null) {
+        value = `${value}`;
+        if (fs.readfile(file) !== value) {
+            fs.writefile(file, value);
+            if (!bus) {
+                bus = ubus.connect();
+            }
+            bus.event("aredn.app.badge", { name: appname, badge: value });
         }
-        bus.event("aredn.app.badge", { name: appname, badge: value });
+    }
+    if (color !== null) {
+        color = `${color}`;
+        if (fs.readfile(colorfile) !== color) {
+            fs.writefile(colorfile, color);
+            if (!bus) {
+                bus = ubus.connect();
+            }
+            bus.event("aredn.app.badge", { name: appname, color: color });
+        }
     }
 };
