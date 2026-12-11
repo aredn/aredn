@@ -102,10 +102,12 @@
 </div>
 {% } else { %}
 <div class="m-col">
+    <div id="u-messages">
     {% const args = { msgs: messages.getMessages(), todos: auth.isAdmin && messages.getToDos(), alerts: auth.isAdmin && messages.getAlerts() };
     if (length(args.msgs) || length(args.todos) | length(args.alerts)) { %}
         {{_R("messages", args)}}
     {% } %}
+    </div>
     <div id="general"">
         {{_R("general")}}
     </div>
@@ -118,42 +120,50 @@
     <div id="services">
         <hr>
         {% if (auth.isAdmin) { %}
+        <div id="u-internal-services">
         {{_R("internal-services" )}}
+        </div>
         {% } %}
+        <div id="u-local-services">
         {{_R("local-services")}}
+        </div>
     </div>
     <div id="local-and-neighbor-devices">
         <hr>
-        <div>
+        <div id="u-local-and-neighbor-devices">
         {{_R("local-and-neighbor-devices")}}
         </div>
     </div>
     {{_R("activator", { id: "local-and-neighbor-devices", activate: [ ".noctrl:first-child",  ".noctrl:nth-child(2)" ] })}}
     <div id="radio-and-antenna">
         <hr>
+        <div id="u-radio-and-antenna">
         {{_R("radio-and-antenna")}}
+        </div>
     </div>
     <div id="mesh-summary">
         <hr>
-        <div>
+        <div id="u-mesh-summary">
         {{_R("mesh-summary")}}
         </div>
     </div>
     <div id="dhcp">
         <hr>
-        <div>
+        <div id="u-dhcp">
         {{_R("dhcp")}}
         </div>
     </div>
     {% if (length(hardware.getEthernetPorts()) > 0) { %}
     <div id="ports-and-xlinks">
         <hr>
+        <div id="u-ports-and-xlinks">
         {{_R("ports-and-xlinks")}}
+        </div>
     </div>
     {% } %}
     <div id="tunnels">
         <hr>
-        <div>
+        <div id="u-tunnels">
         {{_R("tunnels")}}
         </div>
     </div>
