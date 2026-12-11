@@ -38,3 +38,11 @@ srv.bus.listener("aredn.manager.lqm", (name, event) => {
         srv.sendtemplate("#u-radio-and-antenna", "radio-and-antenna");
     }
 });
+
+srv.bus.subscriber(
+    notify => {
+        srv.sendtemplate("#u-radio-and-antenna", "radio-and-antenna");
+    },
+    remove => {},
+    [ "network.device" ]
+);

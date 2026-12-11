@@ -418,7 +418,7 @@ const includeUnlicensed = !utc && !!configuration.getSettingAsInt("radio_unlicen
                             {%
                                 const achannels = wlan[w].channels;
                             %}
-                            <select hx-put="{{request.env.REQUEST_URI}}" hx-swap="none" name="{{prefix}}channel" style="direction:ltr" class="mesh-channel">
+                            <select hx-put="{{request.env.REQUEST_URI}}" hx-swap="none" name="{{prefix}}channel" hx-include="[name={{prefix}}channel]" style="direction:ltr" class="mesh-channel">
                             {%
                                 for (let i = 0; i < length(achannels); i++) {
                                     if (index(achannels[i].widths, bandwidth) !== -1) {
@@ -453,7 +453,7 @@ const includeUnlicensed = !utc && !!configuration.getSettingAsInt("radio_unlicen
                                     if (xchannel != channel) {
                         %}
                         <div style="white-space:nowrap;margin-bottom:4px" class="xtra-channel">
-                            <select hx-put="{{request.env.REQUEST_URI}}" hx-swap="none" name="{{prefix}}channel" style="direction:ltr" class="mesh-channel">
+                            <select hx-put="{{request.env.REQUEST_URI}}" hx-swap="none" name="{{prefix}}channel" hx-include="[name={{prefix}}channel]" style="direction:ltr" class="mesh-channel">
                         {%
                                         for (let i = 0; i < length(achannels); i++) {
                                             if (index(achannels[i].widths, bandwidth) !== -1) {
@@ -926,12 +926,30 @@ const includeUnlicensed = !utc && !!configuration.getSettingAsInt("radio_unlicen
                     case "+":
                     {
                         let xchan = `<div style="white-space:nowrap;margin-bottom:4px" class="xtra-channel">
-                            <select hx-put="{{request.env.REQUEST_URI}}" hx-swap="none" name="radio{{w}}_channel" style="direction:ltr" class="mesh-channel">`;
+                            <select hx-put="{{request.env.REQUEST_URI}}" hx-swap="none" name="radio{{w}}_channel" hx-include="[name=radio{{w}}_channel]" style="direction:ltr" class="mesh-channel">`;
                         const bandwidth = parseInt(bws{{w}}.value);
                         const channels = {{wlan[w].channels}};
                         for (let i = 0; i < channels.length; i++) {
                             if (channels[i].widths.indexOf(bandwidth) !== -1) {
-                                xchan += `<option value="${channels[i].number}">${channels[i].label}</option>`;
+                                const limits = [];
+                                let alimits = "";
+                                if (includeUnlicensed{{w}}) {
+                                    const unlicensed = channels[i].unlicensed[`${bandwidth}`];
+                                    if (unlicensed?.DFS) {
+                                        limits.push("dfs");
+                                    }
+                                    if (unlicensed?.NO_OUTDOOR) {
+                                        limits.push("indoor");
+                                    }
+                                    if (unlicensed?.maxEIRP) {
+                                        limits.push(`${unlicensed.maxEIRP} dB`);
+                                    }
+                                }
+                                const amateur = channels[i].amateur[`${bandwidth}`];
+                                if (amateur?.maxPEP) {
+                                    alimits = ` [ham ${amateur.maxPEP} dBm]`;
+                                }
+                                xchan += `<option value="${channels[i].number}">${channels[i].label}${alimits}${limits.length ? ` [${limits.join(", ")}]` : ""}</option>`;
                             }
                         }
                         xchan += `</select> <button>-</button></div>`;
