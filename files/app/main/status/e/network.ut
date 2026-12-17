@@ -191,7 +191,14 @@ if (request.env.REQUEST_METHOD === "PUT") {
         uciMesh.set("aredn", "@wan[0]", "lan_dhcp_defaultroute", request.args.lan_dhcp_defaultroute === "on" ? 1 : 0);
     }
     if ("mesh_internet" in request.args) {
-        uciMesh.set("aredn", "@wan[0]", "mesh_internet", request.args.mesh_internet === "on" ? 1 : 0);
+        if (request.args.mesh_internet === "on") {
+            uciMesh.set("aredn", "@wan[0]", "mesh_internet", 1);
+        }
+        else {
+            uciMesh.set("aredn", "@wan[0]", "mesh_internet", 0);
+            uciMesh.set("aredn", "@wan[0]", "mesh_to_local_wan", 0);
+            uciMesh.set("aredn", "@wan[0]", "local_defaultroute", 0);
+        }
     }
     if ("local_defaultroute" in request.args) {
         uciMesh.set("aredn", "@wan[0]", "local_defaultroute", request.args.local_defaultroute === "on" ? 1 : 0);
@@ -237,6 +244,7 @@ const gateway_nat = dmz_mode !== 1 ? dhcp.gateway : "172.27.0.1";
 const gateway_altnet = dmz_mode === 1 ? dhcp.gateway : "";
 const wan_passthrough = uciMesh.get("aredn", "@wan[0]", "passthrough") == "1";
 const dmz_lan_ip = configuration.getSettingAsString("dmz_lan_ip");
+const no_mesh_internet = uciMesh.get("aredn", "@wan[0]", "mesh_internet") != "1";
 %}
 <div class="dialog">
     {{_R("dialog-header", "Network")}}
@@ -470,7 +478,7 @@ const dmz_lan_ip = configuration.getSettingAsString("dmz_lan_ip");
                     <div class="m">Allow any mesh device to use local WAN.</div>
                 </div>
                 <div style="flex:0">
-                    {{_R("switch", { name: "mesh_to_local_wan", value: uciMesh.get("aredn", "@wan[0]", "mesh_to_local_wan") !== "0", disabled: wan_passthrough })}}
+                    {{_R("switch", { name: "mesh_to_local_wan", value: uciMesh.get("aredn", "@wan[0]", "mesh_to_local_wan") !== "0", disabled: wan_passthrough || no_mesh_internet })}}
                 </div>
             </div>
             {{_H("Allow any node or device on the mesh to use our local Internet connection. This is disabled by default.")}}
@@ -480,7 +488,7 @@ const dmz_lan_ip = configuration.getSettingAsString("dmz_lan_ip");
                     <div class="m">Allow any DtD connected node to use local WAN.</div>
                 </div>
                 <div style="flex:0">
-                    {{_R("switch", { name: "local_defaultroute", value: uciMesh.get("aredn", "@wan[0]", "local_defaultroute") !== "0", disabled: wan_passthrough })}}
+                    {{_R("switch", { name: "local_defaultroute", value: uciMesh.get("aredn", "@wan[0]", "local_defaultroute") !== "0", disabled: wan_passthrough || no_mesh_internet })}}
                 </div>
             </div>
             {{_H("If we have a WAN connection, allow locally connected (via DtD) nodes to also use it.")}}
