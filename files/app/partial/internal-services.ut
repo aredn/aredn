@@ -35,7 +35,7 @@
 {%
     const rl = uci.get("aredn", "@remotelog[0]", "url") ? "active" : "disabled";
     const sn = uci.get("aredn", "@supernode[0]", "enable") === "1" ? "active" : "disabled";
-    const cm = uci.get("aredn", "@supernode[0]", "support") === "0" ? "disabled" : "active";
+    const cm = ((match(fs.readfile("/tmp/dnsmasq.d/supernode.conf"), /^#([^\n]+).*$/) || [])[1]) ? "active" : "inactive";
     const wd = uci.get("aredn", "@watchdog[0]", "enable") === "1" ? "active" : "disabled";
     const wwd = uci.get("aredn", "@wireless_watchdog[0]", "enable") === "1" ? "active" : "disabled";
     const ip = uci.get("aredn", "@iperf[0]", "enable") === "0" ? "disabled" : "active";

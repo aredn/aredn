@@ -53,11 +53,16 @@ srv.bus.listener("aredn.metrics", (name, event) => {
     }
 });
 
+srv.bus.listener("aredn.manager.dns_monitor", (name, event) => {
+    if (event.changed === "supernodes") {
+        update();
+    }
+});
+
 srv.bus.listener("aredn.configuration", (name, event) => {
     switch (event.changed) {
         case "aredn.@remotelog[0].url":
         case "aredn.@supernode[0].enable":
-        case "aredn.@supernode[0].support":
         case "aredn.@watchdog[0].enable":
         case "aredn.@wireless_watchdog[0].enable":
         case "aredn.@iperf[0].enable":
