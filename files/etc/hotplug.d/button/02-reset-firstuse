@@ -1,0 +1,7 @@
+#!/bin/sh
+#
+# When the button pressed for 15s or more, revert node to first use.
+#
+if [ ${BUTTON} = "reset" -a ${ACTION} = "released" -a ${SEEN} -ge 15 ]; then
+    /sbin/factoryreset -y && reboot &
+fi
