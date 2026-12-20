@@ -1,15 +1,18 @@
-name: Post PRs to Discourse
+# .github/workflows/discourse-updates.yml
+name: Post PRs and issues to Discourse
 
 on:
   pull_request_target:
     types: [opened, reopened, closed]
+  issues:
+    types: [opened, reopened, closed]
 
-permissions: {}            # needs no access to the repo
+permissions: {}
 
 jobs:
   post:
-    # skip PRs that were closed without merging
-    if: github.event.action != 'closed' || github.event.pull_request.merged
+    # PRs: skip ones closed without merging. Issues: always post.
+    if: github.event_name == 'issues' || github.event.action != 'closed' || github.event.pull_request.merged
     runs-on: ubuntu-latest
     steps:
       - name: Post to Discourse
@@ -17,13 +20,14 @@ jobs:
           DISCOURSE_KEY:  ${{ secrets.DISCOURSE_KEY }}
           DISCOURSE_USER: AREDN
           TOPIC_ID: 8991
-          ACTION:   ${{ github.event.pull_request.merged && 'merged' || github.event.action }}
-          NUMBER:   ${{ github.event.pull_request.number }}
-          TITLE:    ${{ github.event.pull_request.title }}
-          AUTHOR:   ${{ github.event.pull_request.user.login }}
-          URL:      ${{ github.event.pull_request.html_url }}
+          KIND:   ${{ github.event_name == 'issues' && 'Issue' || 'PR' }}
+          ACTION: ${{ github.event.pull_request.merged && 'merged' || github.event.action }}
+          NUMBER: ${{ github.event.issue.number   || github.event.pull_request.number }}
+          TITLE:  ${{ github.event.issue.title    || github.event.pull_request.title }}
+          URL:    ${{ github.event.issue.html_url || github.event.pull_request.html_url }}
+          WHO:    ${{ github.event.sender.login }}
         run: |
-          MSG="PR #${NUMBER} ${ACTION} by ${AUTHOR}: [${TITLE}](${URL})"
+          MSG="${KIND} #${NUMBER} ${ACTION} by ${WHO}: [${TITLE}](${URL})"
           MSG=${MSG//\\/\\\\}
           MSG=${MSG//\"/\\\"}
           MSG=${MSG//$'\n'/\\n}
