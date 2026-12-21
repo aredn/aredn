@@ -68,7 +68,7 @@ if [ "${ACTION}" = "ifdown" ] || [ "${ACTION}" = "ifup" ] ; then
       #
       # And add a blackhole route to table 21 if we're a supernode
       #
-      if "$(uci -q get aredn.@supernode[0].enable)" = "1"; then
+      if [ "$(uci -q get aredn.@supernode[0].enable)" = "1" ]; then
         ip route add blackhole 10.0.0.0/8 table 21
       fi
     fi
