@@ -559,6 +559,9 @@ export function migrateTunnels()
             c.set("wireguard", name, "passwd", "");
             c.set("wireguard", name, "mtu", "1420");
         }
+        if (!c.get("wireguard", name, "mtu")) {
+            c.set("wireguard", name, "mtu", "1280");
+        }
     }
 
     const clients = [];
@@ -571,6 +574,9 @@ export function migrateTunnels()
             c.set("wireguard", name, "port", ipport[1]);
             c.set("wireguard", name, "clientip", "");
             c.set("wireguard", name, "mtu", "1420");
+        }
+        if (!c.get("wireguard", name, "mtu")) {
+            c.set("wireguard", name, "mtu", "1280");
         }
     }
 
