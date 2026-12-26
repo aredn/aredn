@@ -49,3 +49,16 @@
 + }
 + 
 + static uc_parse_config_t config = {
+--- /dev/null
++++ b/package/network/services/uhttpd/patches/101-ucode-send-flush.patch
+@@ -0,0 +1,10 @@
++--- a/ucode.c
+++++ b/ucode.c
++@@ -131,6 +131,7 @@
++ 			len += p ? fwrite(p, 1, strlen(p), stdout) : 0;
++ 			free(p);
++ 		}
+++		fflush(stdout);
++ 	}
++ 
++ 	return ucv_int64_new(len);

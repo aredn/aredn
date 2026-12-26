@@ -48,7 +48,7 @@
     {
         const agent = `Node: ${configuration.getName()} Version: ${configuration.getFirmwareVersion()}`;
         const name = filename ? filename : `/tmp/download.${time()}`;
-        if (filename) {
+        if (filename && !cont) {
             fs.unlink(filename);
         }
         const f = fs.popen(`exec /bin/uclient-fetch ${cont ? "-c" : ""} -U '${agent}' -O ${name} ${url} 2>&1`);
@@ -444,12 +444,13 @@
             uhttpd.send(`event: error\r\ndata: missing firmware image in downloaded firmware catalog\r\n\r\n`);
             return;
         }
-        let r = fetch(fwimage.url, "/tmp/firmwarefile", 5, 95, true);
+        const firmwarefile = `/tmp/firmwarefile-${version}`;
+        let r = fetch(fwimage.url, firmwarefile, 5, 95, true);
         if (!r) {
             uhttpd.send(`event: error\r\ndata: failed to start firmware download\r\n\r\n`);
             return;
         }
-        f = fs.popen("/usr/bin/sha256sum /tmp/firmwarefile");
+        f = fs.popen(`/usr/bin/sha256sum ${firmwarefile}`);
         let digest;
         if (f) {
             digest = match(f.read("all"), /^(\S+)/);
@@ -459,9 +460,9 @@
             uhttpd.send(`event: error\r\ndata: sha256 check for firmware download failed\r\n\r\n`);
             return;
         }
-        const upgrade = prepareUpgrade("/tmp/firmwarefile", null);
+        const upgrade = prepareUpgrade(firmwarefile, null);
         if (upgrade.error) {
-            fs.unlink("/tmp/firmwarefile");
+            fs.unlink(firmwarefile);
             uhttpd.send(`event: error\r\ndata: ${upgrade.error}\r\n\r\n`);
         }
         else {
