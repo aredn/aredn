@@ -1,0 +1,15 @@
+--- /dev/null
++++ openwrt/package/libs/uclient/patches/002-fix-progress-bar.patch
+@@ -0,0 +1,12 @@
++--- a/uclient-fetch.c
+++++ b/uclient-fetch.c
++@@ -314,6 +314,9 @@
++ 			}
++ 			offset += n;
++ 		}
+++
+++		if (!quiet)
+++			progress_update(&pmt, out_offset, out_bytes, out_len);
++ 	}
++ }
++ 
