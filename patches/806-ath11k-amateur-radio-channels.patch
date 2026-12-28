@@ -1,0 +1,183 @@
+--- /dev/null
++++ b/package/kernel/mac80211/patches/ath11k/992-ath11k-amateur-radio-channels.patch
+@@ -0,0 +1,180 @@
++Subject: [PATCH] wifi: ath11k: add the amateur radio channels 131 to 184
++
++Same channel list as AREDN's ath10k-ct part 97 patch: every 5 MHz from 5655
++to 5920 MHz. On the QCN6122 the firmware reports the rules of the regulatory
++domain in the BDF, so add one rule for this range in front of them. Rules for
++all other channels, including DFS, stay as reported.
++---
++diff --git a/drivers/net/wireless/ath/ath11k/core.h b/drivers/net/wireless/ath/ath11k/core.h
++--- a/drivers/net/wireless/ath/ath11k/core.h
+++++ b/drivers/net/wireless/ath/ath11k/core.h
++@@ -580,8 +580,8 @@ struct ath11k_sta {
++ #define ATH11K_MIN_5G_FREQ 4150
++ #define ATH11K_MIN_6G_FREQ 5925
++ #define ATH11K_MAX_6G_FREQ 7115
++-#define ATH11K_NUM_CHANS 102
++-#define ATH11K_MAX_5G_CHAN 177
+++#define ATH11K_NUM_CHANS 144
+++#define ATH11K_MAX_5G_CHAN 184
++ 
++ enum ath11k_state {
++ 	ATH11K_STATE_OFF,
++diff --git a/drivers/net/wireless/ath/ath11k/dp_rx.c b/drivers/net/wireless/ath/ath11k/dp_rx.c
++--- a/drivers/net/wireless/ath/ath11k/dp_rx.c
+++++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
++@@ -2405,7 +2405,7 @@ static void ath11k_dp_rx_h_ppdu(struct ath11k *ar, struct hal_rx_desc *rx_desc,
++ 		rx_status->freq = center_freq;
++ 	} else if (channel_num >= 1 && channel_num <= 14) {
++ 		rx_status->band = NL80211_BAND_2GHZ;
++-	} else if (channel_num >= 36 && channel_num <= 177) {
+++	} else if (channel_num >= 36 && channel_num <= ATH11K_MAX_5G_CHAN) {
++ 		rx_status->band = NL80211_BAND_5GHZ;
++ 	} else {
++ 		spin_lock_bh(&ar->data_lock);
++diff --git a/drivers/net/wireless/ath/ath11k/mac.c b/drivers/net/wireless/ath/ath11k/mac.c
++--- a/drivers/net/wireless/ath/ath11k/mac.c
+++++ b/drivers/net/wireless/ath/ath11k/mac.c
++@@ -86,18 +86,60 @@ static const struct ieee80211_channel ath11k_5ghz_channels[] = {
++ 	CHAN5G(120, 5600, 0),
++ 	CHAN5G(124, 5620, 0),
++ 	CHAN5G(128, 5640, 0),
+++	CHAN5G(131, 5655, 0),
++ 	CHAN5G(132, 5660, 0),
+++	CHAN5G(133, 5665, 0),
+++	CHAN5G(134, 5670, 0),
+++	CHAN5G(135, 5675, 0),
++ 	CHAN5G(136, 5680, 0),
+++	CHAN5G(137, 5685, 0),
+++	CHAN5G(138, 5690, 0),
+++	CHAN5G(139, 5695, 0),
++ 	CHAN5G(140, 5700, 0),
+++	CHAN5G(141, 5705, 0),
+++	CHAN5G(142, 5710, 0),
+++	CHAN5G(143, 5715, 0),
++ 	CHAN5G(144, 5720, 0),
+++	CHAN5G(145, 5725, 0),
+++	CHAN5G(146, 5730, 0),
+++	CHAN5G(147, 5735, 0),
+++	CHAN5G(148, 5740, 0),
++ 	CHAN5G(149, 5745, 0),
+++	CHAN5G(150, 5750, 0),
+++	CHAN5G(151, 5755, 0),
+++	CHAN5G(152, 5760, 0),
++ 	CHAN5G(153, 5765, 0),
+++	CHAN5G(154, 5770, 0),
+++	CHAN5G(155, 5775, 0),
+++	CHAN5G(156, 5780, 0),
++ 	CHAN5G(157, 5785, 0),
+++	CHAN5G(158, 5790, 0),
+++	CHAN5G(159, 5795, 0),
+++	CHAN5G(160, 5800, 0),
++ 	CHAN5G(161, 5805, 0),
+++	CHAN5G(162, 5810, 0),
+++	CHAN5G(163, 5815, 0),
+++	CHAN5G(164, 5820, 0),
++ 	CHAN5G(165, 5825, 0),
+++	CHAN5G(166, 5830, 0),
+++	CHAN5G(167, 5835, 0),
+++	CHAN5G(168, 5840, 0),
++ 	CHAN5G(169, 5845, 0),
+++	CHAN5G(170, 5850, 0),
+++	CHAN5G(171, 5855, 0),
+++	CHAN5G(172, 5860, 0),
++ 	CHAN5G(173, 5865, 0),
+++	CHAN5G(174, 5870, 0),
+++	CHAN5G(175, 5875, 0),
+++	CHAN5G(176, 5880, 0),
++ 	CHAN5G(177, 5885, 0),
+++	CHAN5G(178, 5890, 0),
+++	CHAN5G(179, 5895, 0),
+++	CHAN5G(180, 5900, 0),
+++	CHAN5G(181, 5905, 0),
+++	CHAN5G(182, 5910, 0),
+++	CHAN5G(183, 5915, 0),
+++	CHAN5G(184, 5920, 0),
++ };
++ 
++ static const struct ieee80211_channel ath11k_6ghz_channels[] = {
++@@ -10047,7 +10089,7 @@ static int ath11k_mac_setup_channels_rates(struct ath11k *ar,
++ 	struct ieee80211_supported_band *band;
++ 	struct ath11k_hal_reg_capabilities_ext *reg_cap, *temp_reg_cap;
++ 	void *channels;
++-	u32 phy_id;
+++	u32 phy_id, freq_high;
++ 
++ 	BUILD_BUG_ON((ARRAY_SIZE(ath11k_2ghz_channels) +
++ 		      ARRAY_SIZE(ath11k_5ghz_channels) +
++@@ -10132,9 +10174,16 @@ static int ath11k_mac_setup_channels_rates(struct ath11k *ar,
++ 				temp_reg_cap = &ar->ab->hal_reg_cap[phy_id];
++ 			}
++ 
+++			/* The firmware limit follows the regulatory domain in
+++			 * the BDF, the amateur radio channels end at 5920 MHz.
+++			 */
+++			freq_high = temp_reg_cap->high_5ghz_chan;
+++			if (freq_high && ar->ab->hw_rev == ATH11K_HW_QCN6122_HW10)
+++				freq_high = max_t(u32, freq_high, 5920);
+++
++ 			ath11k_mac_update_ch_list(ar, band,
++ 						  temp_reg_cap->low_5ghz_chan,
++-						  temp_reg_cap->high_5ghz_chan);
+++						  freq_high);
++ 		}
++ 	}
++ 
++diff --git a/drivers/net/wireless/ath/ath11k/reg.c b/drivers/net/wireless/ath/ath11k/reg.c
++--- a/drivers/net/wireless/ath/ath11k/reg.c
+++++ b/drivers/net/wireless/ath/ath11k/reg.c
++@@ -29,6 +29,12 @@ static const struct ieee80211_regdomain ath11k_world_regd = {
++ 	}
++ };
++ 
+++/* Amateur radio channels 131 (5655 MHz) to 184 (5920 MHz). Each rule has to
+++ * hold a full 20 MHz channel, also when only 5 or 10 MHz of it are used.
+++ */
+++static const struct ieee80211_reg_rule ath11k_amateur_rule =
+++	REG_RULE(5655 - 10, 5920 + 10, 80, 0, 30, 0);
+++
++ static bool ath11k_regdom_changes(struct ath11k *ar, char *alpha2)
++ {
++ 	const struct ieee80211_regdomain *regd;
++@@ -244,9 +250,12 @@ int ath11k_regd_update(struct ath11k *ar)
++ 	struct ieee80211_regdomain *regd, *regd_copy = NULL;
++ 	int ret, regd_len, pdev_id;
++ 	struct ath11k_base *ab;
+++	bool amateur;
++ 
++ 	ab = ar->ab;
++ 	pdev_id = ar->pdev_idx;
+++	amateur = ab->hw_rev == ATH11K_HW_QCN6122_HW10 &&
+++		  ar->hw->wiphy->bands[NL80211_BAND_5GHZ];
++ 
++ 	spin_lock_bh(&ab->base_lock);
++ 
++@@ -274,13 +283,24 @@ int ath11k_regd_update(struct ath11k *ar)
++ 		goto err;
++ 	}
++ 
++-	regd_len = sizeof(*regd) + (regd->n_reg_rules *
+++	regd_len = sizeof(*regd) + ((regd->n_reg_rules + amateur) *
++ 		sizeof(struct ieee80211_reg_rule));
++ 
++ 	regd_copy = kzalloc(regd_len, GFP_ATOMIC);
++-	if (regd_copy)
+++	if (regd_copy) {
++ 		ath11k_copy_regd(regd, regd_copy);
++ 
+++		/* The first matching rule wins, all other channels keep the
+++		 * rules reported by the firmware.
+++		 */
+++		if (amateur) {
+++			memmove(&regd_copy->reg_rules[1], &regd_copy->reg_rules[0],
+++				regd->n_reg_rules * sizeof(regd->reg_rules[0]));
+++			regd_copy->reg_rules[0] = ath11k_amateur_rule;
+++			regd_copy->n_reg_rules++;
+++		}
+++	}
+++
++ 	spin_unlock_bh(&ab->base_lock);
++ 
++ 	if (!regd_copy) {
