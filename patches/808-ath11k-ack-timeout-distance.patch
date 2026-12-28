@@ -1,0 +1,177 @@
+--- /dev/null
++++ b/package/kernel/mac80211/patches/ath11k/994-ath11k-ack-timeout-distance.patch
+@@ -0,0 +1,174 @@
++Subject: [PATCH] wifi: ath11k: set the ACK timeout from the coverage class
++
++ath11k ignores the coverage class, so the QCN6122 always waits the fixed
++default time for an ACK. At 10 MHz that is 76 us after a frame, of which
++32 us are SIFS. A link of 10 km needs another 67 us for the round trip.
++
++The firmware has a pdev parameter for the timeout. It is not named in the
++driver; the number was found in the disassembled WLAN.HK.2.7.0.1-01744
++firmware. Set it from the coverage class, on top of the firmware defaults
++for the current channel width.
++
++debugfs ack_timeout overrides the OFDM value for measurements.
++---
++diff --git a/drivers/net/wireless/ath/ath11k/core.h b/drivers/net/wireless/ath/ath11k/core.h
++--- a/drivers/net/wireless/ath/ath11k/core.h
+++++ b/drivers/net/wireless/ath/ath11k/core.h
++@@ -627,6 +627,8 @@ struct ath11k_dbg_htt_stats {
++ struct ath11k_debug {
++ 	struct dentry *debugfs_pdev;
++ 	u32 chan_bw;
+++	u32 ack_timeout;
+++	u32 coverage_class;
++ 	struct ath11k_dbg_htt_stats htt_stats;
++ 	u32 extd_tx_stats;
++ 	u32 extd_rx_stats;
++diff --git a/drivers/net/wireless/ath/ath11k/debugfs.c b/drivers/net/wireless/ath/ath11k/debugfs.c
++--- a/drivers/net/wireless/ath/ath11k/debugfs.c
+++++ b/drivers/net/wireless/ath/ath11k/debugfs.c
++@@ -1469,6 +1469,34 @@ static const struct file_operations fops_ps_state_enable = {
++ 	.llseek = default_llseek,
++ };
++ 
+++/* Overrides the OFDM ACK timeout in us, 0 goes back to the automatic value */
+++static int ath11k_ack_timeout_set(void *data, u64 val)
+++{
+++	struct ath11k *ar = data;
+++
+++	if (val > 255)
+++		return -EINVAL;
+++
+++	mutex_lock(&ar->conf_mutex);
+++	ar->debug.ack_timeout = val;
+++	ath11k_mac_update_ack_timeout(ar);
+++	mutex_unlock(&ar->conf_mutex);
+++
+++	return 0;
+++}
+++
+++static int ath11k_ack_timeout_get(void *data, u64 *val)
+++{
+++	struct ath11k *ar = data;
+++
+++	*val = ar->debug.ack_timeout;
+++
+++	return 0;
+++}
+++
+++DEFINE_DEBUGFS_ATTRIBUTE(fops_ack_timeout, ath11k_ack_timeout_get,
+++			 ath11k_ack_timeout_set, "%llu\n");
+++
++ int ath11k_debugfs_register(struct ath11k *ar)
++ {
++ 	struct ath11k_base *ab = ar->ab;
++@@ -1503,6 +1531,8 @@ int ath11k_debugfs_register(struct ath11k *ar)
++ 			    &fops_fw_dbglog);
++ 	debugfs_create_u32("chanbw", 0644,
++ 			   ar->debug.debugfs_pdev, &ar->debug.chan_bw);
+++	debugfs_create_file("ack_timeout", 0600, ar->debug.debugfs_pdev, ar,
+++			    &fops_ack_timeout);
++ 
++ 	if (ar->hw->wiphy->bands[NL80211_BAND_5GHZ]) {
++ 		debugfs_create_file("dfs_simulate_radar", 0200,
++diff --git a/drivers/net/wireless/ath/ath11k/mac.c b/drivers/net/wireless/ath/ath11k/mac.c
++--- a/drivers/net/wireless/ath/ath11k/mac.c
+++++ b/drivers/net/wireless/ath/ath11k/mac.c
++@@ -7310,6 +7310,40 @@ static void ath11k_mac_op_remove_chanctx(struct ieee80211_hw *hw,
++ 	mutex_unlock(&ar->conf_mutex);
++ }
++ 
+++/* The firmware waits a fixed time for an ACK, which is too short for links of
+++ * several km. The defaults below are the ones the QCN6122 firmware programs
+++ * for 5 GHz, in us. The firmware keeps the value over channel resets.
+++ */
+++void ath11k_mac_update_ack_timeout(struct ath11k *ar)
+++{
+++	u32 ofdm = 38, other = 112, extra = 3 * ar->debug.coverage_class;
+++	int ret;
+++
+++	lockdep_assert_held(&ar->conf_mutex);
+++
+++	if (ar->ab->hw_rev != ATH11K_HW_QCN6122_HW10 || !ar->num_started_vdevs)
+++		return;
+++
+++	if (ar->debug.chan_bw == 10) {
+++		ofdm = 76;
+++		other = 116;
+++	} else if (ar->debug.chan_bw == 5) {
+++		ofdm = 152;
+++		other = 255;
+++	}
+++
+++	/* the hardware fields are 8 bits wide */
+++	ofdm = min_t(u32, ofdm + extra, 255);
+++	other = min_t(u32, other + extra, 255);
+++	if (ar->debug.ack_timeout)
+++		ofdm = min_t(u32, ar->debug.ack_timeout, 255);
+++
+++	ret = ath11k_wmi_pdev_set_param(ar, WMI_PDEV_PARAM_ACK_TIMEOUT,
+++					ofdm << 16 | other, ar->pdev->pdev_id);
+++	if (ret)
+++		ath11k_warn(ar->ab, "failed to set ACK timeout: %d\n", ret);
+++}
+++
++ static int
++ ath11k_mac_vdev_start_restart(struct ath11k_vif *arvif,
++ 			      struct ieee80211_chanctx_conf *ctx,
++@@ -7420,6 +7454,8 @@ ath11k_mac_vdev_start_restart(struct ath11k_vif *arvif,
++ 	if (!restart)
++ 		ar->num_started_vdevs++;
++ 
+++	ath11k_mac_update_ack_timeout(ar);
+++
++ 	ath11k_dbg(ab, ATH11K_DBG_MAC,  "vdev %pM started, vdev_id %d\n",
++ 		   arvif->vif->addr, arvif->vdev_id);
++ 
++@@ -8366,6 +8402,18 @@ static int ath11k_mac_op_set_rts_threshold(struct ieee80211_hw *hw,
++ 	return ath11k_set_vdev_param_to_all_vifs(ar, param_id, value);
++ }
++ 
+++static void ath11k_mac_op_set_coverage_class(struct ieee80211_hw *hw,
+++					     int radio_idx, s16 value)
+++{
+++	struct ath11k *ar = hw->priv;
+++
+++	mutex_lock(&ar->conf_mutex);
+++	/* one class is 450 m or 3 us round trip */
+++	ar->debug.coverage_class = max_t(s16, value, 0);
+++	ath11k_mac_update_ack_timeout(ar);
+++	mutex_unlock(&ar->conf_mutex);
+++}
+++
++ static int ath11k_mac_op_set_frag_threshold(struct ieee80211_hw *hw,
++ 					    int radio_idx, u32 value)
++ {
++@@ -10033,6 +10081,7 @@ static const struct ieee80211_ops ath11k_ops = {
++ 	.switch_vif_chanctx		= ath11k_mac_op_switch_vif_chanctx,
++ 	.set_rts_threshold		= ath11k_mac_op_set_rts_threshold,
++ 	.set_frag_threshold		= ath11k_mac_op_set_frag_threshold,
+++	.set_coverage_class		= ath11k_mac_op_set_coverage_class,
++ 	.set_bitrate_mask		= ath11k_mac_op_set_bitrate_mask,
++ 	.get_survey			= ath11k_mac_op_get_survey,
++ 	.flush				= ath11k_mac_op_flush,
++diff --git a/drivers/net/wireless/ath/ath11k/mac.h b/drivers/net/wireless/ath/ath11k/mac.h
++--- a/drivers/net/wireless/ath/ath11k/mac.h
+++++ b/drivers/net/wireless/ath/ath11k/mac.h
++@@ -181,4 +181,6 @@ void ath11k_mac_fill_reg_tpc_info(struct ath11k *ar,
++ 				  struct ieee80211_chanctx_conf *ctx);
++ int ath11k_mac_fw_stats_request(struct ath11k *ar,
++ 				struct stats_request_params *req_param);
+++void ath11k_mac_update_ack_timeout(struct ath11k *ar);
+++
++ #endif
++diff --git a/drivers/net/wireless/ath/ath11k/wmi.h b/drivers/net/wireless/ath/ath11k/wmi.h
++--- a/drivers/net/wireless/ath/ath11k/wmi.h
+++++ b/drivers/net/wireless/ath/ath11k/wmi.h
++@@ -981,6 +981,8 @@ enum wmi_tlv_pdev_param {
++ 	WMI_PDEV_PARAM_RADIO_CHAN_STATS_ENABLE,
++ 	WMI_PDEV_PARAM_RADIO_DIAGNOSIS_ENABLE,
++ 	WMI_PDEV_PARAM_MESH_MCAST_ENABLE,
+++	/* OFDM timeout in the upper, the other one in the lower 16 bits */
+++	WMI_PDEV_PARAM_ACK_TIMEOUT = 0x95,
++ 	WMI_PDEV_PARAM_SET_CMD_OBSS_PD_THRESHOLD = 0xbc,
++ 	WMI_PDEV_PARAM_SET_CMD_OBSS_PD_PER_AC = 0xbe,
++ 	WMI_PDEV_PARAM_ENABLE_SR_PROHIBIT = 0xc6,
