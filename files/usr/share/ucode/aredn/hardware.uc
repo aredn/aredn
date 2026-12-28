@@ -842,6 +842,22 @@ export function getHTMode(wifiIface, bandwidth, mode)
                 break;
         }
     }
+    else if (fs.access(`/sys/kernel/debug/ieee80211/${phy}/ath11k`)) {
+        // Without HT the ath11k firmware only manages 1-2 Mbps of throughput
+        switch (bandwidth) {
+            case 40:
+            case 80:
+            case 160:
+                htmode = `HE${bandwidth}`;
+                break;
+            case 5:
+            case 10:
+            case 20:
+            default:
+                htmode = "HE20";
+                break;
+        }
+    }
     else if (fs.access(`/sys/kernel/debug/ieee80211/${phy}/mt76`)) {
         const prefix = isAX(phy) && mode !== "mesh" ? "HE" : "VHT";
         switch (bandwidth) {
