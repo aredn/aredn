@@ -1,12 +1,16 @@
 --- /dev/null
 +++ b/package/kernel/mac80211/patches/ath11k/992-ath11k-amateur-radio-channels.patch
-@@ -0,0 +1,180 @@
+@@ -0,0 +1,185 @@
 +Subject: [PATCH] wifi: ath11k: add the amateur radio channels 131 to 184
 +
 +Same channel list as AREDN's ath10k-ct part 97 patch: every 5 MHz from 5655
 +to 5920 MHz. On the QCN6122 the firmware reports the rules of the regulatory
 +domain in the BDF, so add one rule for this range in front of them. Rules for
 +all other channels, including DFS, stay as reported.
++
++The QCN6122 stops at channel 179 (5895 MHz), the upper limit in the BDF. The
++firmware asserts (phyrf_reset.c:1191) when it tunes above it, which a station
++does as soon as it scans all channels.
 +---
 +diff --git a/drivers/net/wireless/ath/ath11k/core.h b/drivers/net/wireless/ath/ath11k/core.h
 +--- a/drivers/net/wireless/ath/ath11k/core.h
@@ -107,16 +111,17 @@
 + 
 + 	BUILD_BUG_ON((ARRAY_SIZE(ath11k_2ghz_channels) +
 + 		      ARRAY_SIZE(ath11k_5ghz_channels) +
-+@@ -10132,9 +10174,16 @@ static int ath11k_mac_setup_channels_rates(struct ath11k *ar,
++@@ -10132,9 +10174,17 @@ static int ath11k_mac_setup_channels_rates(struct ath11k *ar,
 + 				temp_reg_cap = &ar->ab->hal_reg_cap[phy_id];
 + 			}
 + 
-++			/* The firmware limit follows the regulatory domain in
-++			 * the BDF, the amateur radio channels end at 5920 MHz.
+++			/* The reported limit follows the regulatory domain. The
+++			 * radio itself goes up to 5895 MHz, above the firmware
+++			 * crashes, also when only scanning.
 ++			 */
 ++			freq_high = temp_reg_cap->high_5ghz_chan;
 ++			if (freq_high && ar->ab->hw_rev == ATH11K_HW_QCN6122_HW10)
-++				freq_high = max_t(u32, freq_high, 5920);
+++				freq_high = 5895;
 ++
 + 			ath11k_mac_update_ch_list(ar, band,
 + 						  temp_reg_cap->low_5ghz_chan,
@@ -132,11 +137,11 @@
 + 	}
 + };
 + 
-++/* Amateur radio channels 131 (5655 MHz) to 184 (5920 MHz). Each rule has to
+++/* Amateur radio channels 131 (5655 MHz) to 179 (5895 MHz). Each rule has to
 ++ * hold a full 20 MHz channel, also when only 5 or 10 MHz of it are used.
 ++ */
 ++static const struct ieee80211_reg_rule ath11k_amateur_rule =
-++	REG_RULE(5655 - 10, 5920 + 10, 80, 0, 30, 0);
+++	REG_RULE(5655 - 10, 5895 + 10, 80, 0, 30, 0);
 ++
 + static bool ath11k_regdom_changes(struct ath11k *ar, char *alpha2)
 + {
