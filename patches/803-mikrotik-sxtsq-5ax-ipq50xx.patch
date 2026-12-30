@@ -273,7 +273,7 @@ index 0000000000..49767c6b91
 +#include <dt-bindings/input/input.h>
 +
 +/ {
-+	model = "MikroTik SXTsq 5 ax";
++	model = "MikroTik SXTsq 5 ax (SXTsq-5axD)";
 +	compatible = "mikrotik,sxtsq-5ax", "qcom,ipq5018";
 +
 +	aliases {
@@ -504,7 +504,7 @@ diff --git a/target/linux/qualcommax/image/ipq50xx.mk b/target/linux/qualcommax/
 index 60348ccea6..d12191af05 100644
 --- a/target/linux/qualcommax/image/ipq50xx.mk
 +++ b/target/linux/qualcommax/image/ipq50xx.mk
-@@ -249,3 +249,21 @@ define Device/zyxel_scr50axe
+@@ -249,3 +249,22 @@ define Device/zyxel_scr50axe
  		ipq-wifi-zyxel_scr50axe
  endef
  TARGET_DEVICES += zyxel_scr50axe
@@ -515,10 +515,11 @@ index 60348ccea6..d12191af05 100644
 +# calibration comes from the RouterBOOT hard_config (60_ath11k_wlan_preload).
 +define Device/mikrotik_sxtsq-5ax
 +	$(call Device/UbiFit)
++	IMAGES := sysupgrade.bin
 +	KERNEL := kernel-bin | mikrotik-lzma-loader
 +	KERNEL_INITRAMFS := kernel-bin | mikrotik-lzma-loader
 +	DEVICE_VENDOR := MikroTik
-+	DEVICE_MODEL := SXTsq 5 ax
++	DEVICE_MODEL := SXTsq 5 ax (SXTsq-5axD)
 +	SOC := ipq5018
 +	DEVICE_DTS := ipq5018-mikrotik-sxtsq-5ax
 +	BLOCKSIZE := 128k
