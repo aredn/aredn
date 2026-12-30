@@ -51,6 +51,19 @@ commands:
           command:  |
             make prepare
 
+  unpack_build_artifacts:
+    description: "Merge build artifacts from parallel jobs"
+    steps:
+      - run:
+          name: Unpack build artifacts
+          command: |
+            cd /home/aredn/project
+            for archive in workspace-artifacts/*.tar.bz2; do
+              [ -f "$archive" ] || continue
+              tar -xjf "$archive" -C /home/aredn/project
+            done
+            rm -rf workspace-artifacts
+
   build_ath79:
     description: "Build ath79/generic and ath79/mikrotik"
     steps:
@@ -201,11 +214,16 @@ jobs:
       - attach_workspace:
           at: /home/aredn/project
       - build_ath79
+      - run:
+          name: Package ath79 build artifacts
+          command: |
+            cd /home/aredn/project
+            mkdir -p workspace-artifacts
+            tar -cjf workspace-artifacts/ath79.tar.bz2 openwrt/bin/targets/ath79 openwrt/bin/packages/mips_24kc
       - persist_to_workspace:
           root: /home/aredn/project
           paths:
-            - openwrt/bin/targets/ath79
-            - openwrt/bin/packages/mips_24kc
+            - workspace-artifacts/ath79.tar.bz2
 
   build_job_ipq40xx:
     resource_class: xlarge
@@ -215,11 +233,16 @@ jobs:
       - attach_workspace:
           at: /home/aredn/project
       - build_ipq40xx
+      - run:
+          name: Package ipq40xx build artifacts
+          command: |
+            cd /home/aredn/project
+            mkdir -p workspace-artifacts
+            tar -cjf workspace-artifacts/ipq40xx.tar.bz2 openwrt/bin/targets/ipq40xx openwrt/bin/packages/arm_cortex-a7_neon-vfpv4
       - persist_to_workspace:
           root: /home/aredn/project
           paths:
-            - openwrt/bin/targets/ipq40xx
-            - openwrt/bin/packages/arm_cortex-a7_neon-vfpv4
+            - workspace-artifacts/ipq40xx.tar.bz2
 
   build_job_x86:
     resource_class: xlarge
@@ -229,11 +252,16 @@ jobs:
       - attach_workspace:
           at: /home/aredn/project
       - build_x86
+      - run:
+          name: Package x86 build artifacts
+          command: |
+            cd /home/aredn/project
+            mkdir -p workspace-artifacts
+            tar -cjf workspace-artifacts/x86.tar.bz2 openwrt/bin/targets/x86 openwrt/bin/packages/x86_64
       - persist_to_workspace:
           root: /home/aredn/project
           paths:
-            - openwrt/bin/targets/x86
-            - openwrt/bin/packages/x86_64
+            - workspace-artifacts/x86.tar.bz2
 
   build_job_ramips:
     resource_class: xlarge
@@ -243,11 +271,16 @@ jobs:
       - attach_workspace:
           at: /home/aredn/project
       - build_ramips
+      - run:
+          name: Package ramips build artifacts
+          command: |
+            cd /home/aredn/project
+            mkdir -p workspace-artifacts
+            tar -cjf workspace-artifacts/ramips.tar.bz2 openwrt/bin/targets/ramips openwrt/bin/packages/mipsel_24kc
       - persist_to_workspace:
           root: /home/aredn/project
           paths:
-            - openwrt/bin/targets/ramips
-            - openwrt/bin/packages/mipsel_24kc
+            - workspace-artifacts/ramips.tar.bz2
 
   build_job_ramips_and_morse:
     resource_class: xlarge
@@ -257,11 +290,16 @@ jobs:
       - attach_workspace:
           at: /home/aredn/project
       - build_ramips_and_morse
+      - run:
+          name: Package ramips_and_morse build artifacts
+          command: |
+            cd /home/aredn/project
+            mkdir -p workspace-artifacts
+            tar -cjf workspace-artifacts/ramips_and_morse.tar.bz2 openwrt/bin/targets/ramips openwrt/bin/packages/mipsel_24kc
       - persist_to_workspace:
           root: /home/aredn/project
           paths:
-            - openwrt/bin/targets/ramips
-            - openwrt/bin/packages/mipsel_24kc
+            - workspace-artifacts/ramips_and_morse.tar.bz2
 
   build_job_mediatek:
     resource_class: xlarge
@@ -271,11 +309,16 @@ jobs:
       - attach_workspace:
           at: /home/aredn/project
       - build_mediatek
+      - run:
+          name: Package mediatek build artifacts
+          command: |
+            cd /home/aredn/project
+            mkdir -p workspace-artifacts
+            tar -cjf workspace-artifacts/mediatek.tar.bz2 openwrt/bin/targets/mediatek openwrt/bin/packages/aarch64_cortex-a53
       - persist_to_workspace:
           root: /home/aredn/project
           paths:
-            - openwrt/bin/targets/mediatek
-            - openwrt/bin/packages/aarch64_cortex-a53
+            - workspace-artifacts/mediatek.tar.bz2
 
   build_job_qualcommax:
     resource_class: xlarge
@@ -285,11 +328,16 @@ jobs:
       - attach_workspace:
           at: /home/aredn/project
       - build_qualcommax
+      - run:
+          name: Package qualcommax build artifacts
+          command: |
+            cd /home/aredn/project
+            mkdir -p workspace-artifacts
+            tar -cjf workspace-artifacts/qualcommax.tar.bz2 openwrt/bin/targets/qualcommax openwrt/bin/packages/aarch64_cortex-a53
       - persist_to_workspace:
           root: /home/aredn/project
           paths:
-            - openwrt/bin/targets/qualcommax
-            - openwrt/bin/packages/aarch64_cortex-a53
+            - workspace-artifacts/qualcommax.tar.bz2
 
   build_nightly_finalize:
     resource_class: small
@@ -298,6 +346,7 @@ jobs:
     steps:
       - attach_workspace:
           at: /home/aredn/project
+      - unpack_build_artifacts
       - compress_and_deploy_nightly
 
   build_release_finalize:
@@ -307,6 +356,7 @@ jobs:
     steps:
       - attach_workspace:
           at: /home/aredn/project
+      - unpack_build_artifacts
       - compress_and_deploy_release
 
   check2build:
