@@ -1,0 +1,71 @@
+--- /dev/null
++++ b/package/kernel/mac80211/patches/ath11k/993-ath11k-station-signal-from-ack.patch
+@@ -0,0 +1,68 @@
++Subject: [PATCH] wifi: ath11k: report the ACK level as station signal
++
++By default "signal" stays 0 dBm for stations on the QCN6122, so AREDN shows
++an SNR of about 92. With ext_rx_stats enabled there is a value, but the
++monitor status ring is reaped only after several hundred entries. On a quiet
++link it did not change at all while the antenna was turned away, which makes
++it useless for antenna alignment.
++
++The transmit completions carry the level of every received ACK, and that one
++follows the antenna at once. Report it as signal, and a short average of it
++as signal_avg, as soon as there is one.
++---
++diff --git a/drivers/net/wireless/ath/ath11k/core.h b/drivers/net/wireless/ath/ath11k/core.h
++--- a/drivers/net/wireless/ath/ath11k/core.h
+++++ b/drivers/net/wireless/ath/ath11k/core.h
++@@ -534,6 +534,7 @@ struct ath11k_per_ppdu_tx_stats {
++ };
++ 
++ DECLARE_EWMA(avg_rssi, 10, 8)
+++DECLARE_EWMA(ack_signal, 10, 4)
++ 
++ struct ath11k_sta {
++ 	struct ath11k_vif *arvif;
++@@ -555,6 +556,8 @@ struct ath11k_sta {
++ 	u8 rssi_comb;
++ 	struct ewma_avg_rssi avg_rssi;
++ 	s8 rssi_beacon;
+++	s8 ack_signal; /* dBm, 0 = none yet */
+++	struct ewma_ack_signal avg_ack_signal; /* negated dBm */
++ 	s8 chain_signal[IEEE80211_MAX_CHAINS];
++ 	struct ath11k_htt_tx_stats *tx_stats;
++ 	struct ath11k_rx_peer_stats *rx_stats;
++diff --git a/drivers/net/wireless/ath/ath11k/dp_tx.c b/drivers/net/wireless/ath/ath11k/dp_tx.c
++--- a/drivers/net/wireless/ath/ath11k/dp_tx.c
+++++ b/drivers/net/wireless/ath/ath11k/dp_tx.c
++@@ -637,6 +637,12 @@ static void ath11k_dp_tx_complete_msdu(struct ath11k *ar,
++ 		return;
++ 	}
++ 	arsta = ath11k_sta_to_arsta(peer->sta);
+++	if ((info->status.flags & IEEE80211_TX_STATUS_ACK_SIGNAL_VALID) &&
+++	    ts->ack_rssi && info->status.ack_signal < 0) {
+++		arsta->ack_signal = info->status.ack_signal;
+++		ewma_ack_signal_add(&arsta->avg_ack_signal,
+++				    -info->status.ack_signal);
+++	}
++ 	status.sta = peer->sta;
++ 	status.skb = msdu;
++ 	status.info = info;
++diff --git a/drivers/net/wireless/ath/ath11k/mac.c b/drivers/net/wireless/ath/ath11k/mac.c
++--- a/drivers/net/wireless/ath/ath11k/mac.c
+++++ b/drivers/net/wireless/ath/ath11k/mac.c
++@@ -9332,6 +9332,16 @@ static void ath11k_mac_op_sta_statistics(struct ieee80211_hw *hw,
++ 	if (!db2dbm)
++ 		sinfo->signal_avg += ATH11K_DEFAULT_NOISE_FLOOR;
++ 
+++	/* The RSSI above comes from the monitor status ring, which is reaped
+++	 * only after several hundred entries, so it is missing or old on quiet
+++	 * links. Prefer the level of the ACKs received from this station.
+++	 */
+++	if (arsta->ack_signal) {
+++		sinfo->signal = arsta->ack_signal;
+++		sinfo->signal_avg = -(s8)ewma_ack_signal_read(&arsta->avg_ack_signal);
+++		sinfo->filled |= BIT_ULL(NL80211_STA_INFO_SIGNAL);
+++	}
+++
++ 	sinfo->filled |= BIT_ULL(NL80211_STA_INFO_SIGNAL_AVG);
++ }
++ 
