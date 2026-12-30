@@ -1,0 +1,100 @@
+--- /dev/null
++++ b/package/kernel/mac80211/patches/ath11k/996-ath11k-rx-ring-memory.patch
+@@ -0,0 +1,97 @@
++Subject: [PATCH] wifi: ath11k: do not share the RX ring memory blocks
++
++A receive ring holds up to 4096 buffers. They are allocated with
++dev_alloc_skb(), which cuts them from 32 KiB blocks shared with every other
++small receive buffer on that CPU, such as the ones for beacons and firmware
++events. A block is only freed once all of its pieces are.
++
++When data frames arrive slowly, each one puts a new buffer into the ring that
++lies between short lived ones. The short lived ones go away, but the ring
++buffer keeps the whole block for as long as it waits in the ring. The driver
++then needs up to 32 KiB instead of 2.5 KiB per ring entry, or 128 MiB in
++total. A station with 256 MiB RAM ran out of memory after 38 minutes.
++
++Give each ring its own blocks. Buffers that share a block are then next to
++each other in the ring and are released together.
++---
++diff --git a/drivers/net/wireless/ath/ath11k/dp.h b/drivers/net/wireless/ath/ath11k/dp.h
++--- a/drivers/net/wireless/ath/ath11k/dp.h
+++++ b/drivers/net/wireless/ath/ath11k/dp.h
++@@ -76,6 +76,8 @@ struct dp_rxdma_ring {
++ 	/* Protects bufs_idr */
++ 	spinlock_t idr_lock;
++ 	int bufs_max;
+++	/* Buffer memory of this ring, protected by the srng lock */
+++	struct page_frag_cache frag_cache;
++ };
++ 
++ #define ATH11K_TX_COMPL_NEXT(x)	(((x) + 1) % DP_TX_COMP_RING_SIZE)
++diff --git a/drivers/net/wireless/ath/ath11k/dp_rx.c b/drivers/net/wireless/ath/ath11k/dp_rx.c
++--- a/drivers/net/wireless/ath/ath11k/dp_rx.c
+++++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
++@@ -340,6 +340,36 @@ static int ath11k_dp_purge_mon_ring(stru
++ 	return -ETIMEDOUT;
++ }
++ 
+++/* Ring buffers stay allocated until the hardware has filled them, which takes
+++ * hours on a quiet link. dev_alloc_skb() cuts them from the same 32 KiB blocks
+++ * as all the short lived skbs, and a block is only freed once every piece of it
+++ * is. On a slow link each ring buffer ends up holding a block of its own, up to
+++ * 128 MiB for 4096 entries. Give each ring its own blocks, so that neighbours
+++ * in a block are also neighbours in the ring and are released together.
+++ */
+++static struct sk_buff *ath11k_dp_rx_alloc_ring_skb(struct dp_rxdma_ring *rx_ring)
+++{
+++	unsigned int size = SKB_DATA_ALIGN(NET_SKB_PAD + DP_RX_BUFFER_SIZE +
+++					   DP_RX_BUFFER_ALIGN_SIZE) +
+++			    SKB_DATA_ALIGN(sizeof(struct skb_shared_info));
+++	struct sk_buff *skb;
+++	void *data;
+++
+++	data = page_frag_alloc(&rx_ring->frag_cache, size, GFP_ATOMIC);
+++	if (!data)
+++		return NULL;
+++
+++	skb = build_skb(data, size);
+++	if (!skb) {
+++		skb_free_frag(data);
+++		return NULL;
+++	}
+++
+++	skb_reserve(skb, NET_SKB_PAD);
+++
+++	return skb;
+++}
+++
++ /* Returns number of Rx buffers replenished */
++ int ath11k_dp_rxbufs_replenish(struct ath11k_base *ab, int mac_id,
++ 			       struct dp_rxdma_ring *rx_ring,
++@@ -371,8 +401,7 @@ int ath11k_dp_rxbufs_replenish(struct at
++ 	num_remain = req_entries;
++ 
++ 	while (num_remain > 0) {
++-		skb = dev_alloc_skb(DP_RX_BUFFER_SIZE +
++-				    DP_RX_BUFFER_ALIGN_SIZE);
+++		skb = ath11k_dp_rx_alloc_ring_skb(rx_ring);
++ 		if (!skb)
++ 			break;
++ 
++@@ -453,6 +482,8 @@ static int ath11k_dp_rxdma_buf_ring_free
++ 	idr_destroy(&rx_ring->bufs_idr);
++ 	spin_unlock_bh(&rx_ring->idr_lock);
++ 
+++	page_frag_cache_drain(&rx_ring->frag_cache);
+++
++ 	return 0;
++ }
++ 
++@@ -2870,8 +2901,7 @@ static struct sk_buff *ath11k_dp_rx_allo
++ 	struct sk_buff *skb;
++ 	dma_addr_t paddr;
++ 
++-	skb = dev_alloc_skb(DP_RX_BUFFER_SIZE +
++-			    DP_RX_BUFFER_ALIGN_SIZE);
+++	skb = ath11k_dp_rx_alloc_ring_skb(rx_ring);
++ 
++ 	if (!skb)
++ 		goto fail_alloc_skb;
