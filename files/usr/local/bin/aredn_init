@@ -147,7 +147,7 @@ if (boardsystem && boardsystem.compat_version) {
 if (hardware.getRadioCount() > 0 && !cfg.radio0_mode) {
     const defaultwifi = hardware.getDefaultChannel("wlan0");
     if (defaultwifi) {
-        cfg.radio0_mode = "mesh";
+        cfg.radio0_mode = defaultwifi.mode || "mesh";
         cfg.radio0_ssid = cfg.radio0_ssid || "AREDN";
         cfg.radio0_channel = cfg.radio0_channel || defaultwifi.channel;
         cfg.radio0_bandwidth = cfg.radio0_bandwidth || defaultwifi.bandwidth;
