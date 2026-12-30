@@ -2,25 +2,31 @@ diff --git a/target/linux/generic/files/drivers/mtd/parsers/routerbootpart.c b/t
 index aa786cd895..1ff4d543ac 100644
 --- a/target/linux/generic/files/drivers/mtd/parsers/routerbootpart.c
 +++ b/target/linux/generic/files/drivers/mtd/parsers/routerbootpart.c
-@@ -92,12 +92,13 @@ struct routerboot_dynpart {
+@@ -92,12 +92,19 @@
  };
  
  static int routerboot_dtbsfixup(struct mtd_info *, struct routerboot_dynpart *);
++#ifdef CONFIG_IPQ_GCC_5018
 +static int routerboot_hardfixup(struct mtd_info *, struct routerboot_dynpart *);
++#endif
  
  static struct routerboot_dynpart rb_dynparts[] = {
  	{
  		.name = "hard_config",
  		.magic = RB_MAGIC_HARD,	// stored in CPU-endianness on flash
--		.size_fixup = NULL,
++#ifdef CONFIG_IPQ_GCC_5018
 +		.size_fixup = routerboot_hardfixup,
++#else
+ 		.size_fixup = NULL,
++#endif
  		.offset = 0x0,
  		.size = RB_BLOCK_SIZE,
  		.found = false,
-@@ -118,6 +119,49 @@ static struct routerboot_dynpart rb_dynparts[] = {
+@@ -118,6 +125,51 @@
  	}
  };
  
++#ifdef CONFIG_IPQ_GCC_5018
 +/*
 + * hard_config is not guaranteed to fit within RB_BLOCK_SIZE. On the MikroTik
 + * Chateau 5G R17 ax the tag list spans 5576 bytes, because the WLAN calibration
@@ -63,14 +69,16 @@ index aa786cd895..1ff4d543ac 100644
 +			      RB_BLOCK_SIZE);
 +	return 0;
 +}
++#endif
 +
  static int routerboot_dtbsfixup(struct mtd_info *master, struct routerboot_dynpart *rbdpart)
  {
  	int err;
-@@ -336,6 +380,43 @@ static int routerboot_partitions_parse(struct mtd_info *master,
+@@ -336,6 +388,44 @@
  		np++;
  	}
  
++#ifdef CONFIG_IPQ_GCC_5018
 +	/*
 +	 * MTD refuses writes to a partition that does not end on an erase block
 +	 * boundary. soft_config is RB_BLOCK_SIZE (4 KiB) while NOR erase blocks
@@ -107,7 +115,7 @@ index aa786cd895..1ff4d543ac 100644
 +		parts[idx].size = grown;
 +		break;
 +	}
-+
++#endif
  	*pparts = parts;
  	return np;
  
