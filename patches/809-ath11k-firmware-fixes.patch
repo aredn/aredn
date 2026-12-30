@@ -1,0 +1,98 @@
+--- a/package/firmware/ath11k-firmware/Makefile
++++ b/package/firmware/ath11k-firmware/Makefile
+@@ -107,6 +107,7 @@
+ 	$(INSTALL_DATA) \
+ 		$(BUILD_DIR)/$(ATH11K_LEGACY_FW_SUBDIR)/ath11k-firmware/IPQ5018_QCN6122_QCN6122/hw1.0/2.7.0.1/WLAN.HK.2.7.0.1-01744-QCAHKSWPL_SILICONZ-1/qcn6122/*.* \
+ 		$(1)/lib/firmware/ath11k/QCN6122/hw1.0/
++	python3 ./qcn6122-m3-narrowband.py $(1)/lib/firmware/ath11k/QCN6122/hw1.0
+ endef
+ 
+ define Package/ath11k-firmware-ipq6018/install
+--- /dev/null
++++ b/package/firmware/ath11k-firmware/qcn6122-m3-narrowband.py
+@@ -0,0 +1,33 @@
++#!/usr/bin/env python3
++"""Allow 5/10 MHz operation in the QCN6122 M3 PHY microcode.
++
++usage: qcn6122-m3-narrowband.py <dir with m3_fw.mdt/.b01/.b02>, edits in place
++
++After every PHY reset the M3 aborts with INVALID_HALF_QUARTER_RATE if PHY
++register 0x80000 selects half or quarter rate and bit 6 of the chip feature
++register 0x80080 is set. Make the "all fine" branch at 0x3415c unconditional
++(beq -> b, one byte) and update the SHA256 of the segment. The image carries
++no signature.
++"""
++import hashlib, struct, sys
++
++base = sys.argv[1] + '/m3_fw.'
++SEG, OFF = 2, 0x34152
++OLD = bytes.fromhex('10f0400f18bf16f0030009d0')  # tst #0x40; it ne; ands #3; beq
++NEW = OLD[:-1] + b'\xe0'                         # ...; b
++
++code = bytearray(open(base + 'b02', 'rb').read())
++mdt = bytearray(open(base + 'mdt', 'rb').read())
++phoff, = struct.unpack_from('<I', mdt, 28)
++phnum, = struct.unpack_from('<H', mdt, 44)
++seg_hash = phoff + phnum * 32 + 40 + SEG * 32
++
++if mdt[seg_hash:seg_hash + 32] != hashlib.sha256(code).digest():
++    sys.exit('m3_fw: segment hash mismatch')
++if code[OFF:OFF + len(OLD)] != OLD:
++    sys.exit('m3_fw: unknown firmware version, narrowband patch does not apply')
++
++code[OFF:OFF + len(OLD)] = NEW
++mdt[seg_hash:seg_hash + 32] = hashlib.sha256(code).digest()
++for name, data in (('b02', code), ('mdt', mdt), ('b01', mdt[phoff + phnum * 32:])):
++    open(base + name, 'wb').write(data)
+--- a/package/firmware/ath11k-firmware/Makefile
++++ b/package/firmware/ath11k-firmware/Makefile
+@@ -108,6 +108,7 @@
+ 		$(BUILD_DIR)/$(ATH11K_LEGACY_FW_SUBDIR)/ath11k-firmware/IPQ5018_QCN6122_QCN6122/hw1.0/2.7.0.1/WLAN.HK.2.7.0.1-01744-QCAHKSWPL_SILICONZ-1/qcn6122/*.* \
+ 		$(1)/lib/firmware/ath11k/QCN6122/hw1.0/
+ 	python3 ./qcn6122-m3-narrowband.py $(1)/lib/firmware/ath11k/QCN6122/hw1.0
++	python3 ./qcn6122-q6-halfrate-timing.py $(1)/lib/firmware/ath11k/IPQ5018/hw1.0
+ endef
+ 
+ define Package/ath11k-firmware-ipq6018/install
+--- /dev/null
++++ b/package/firmware/ath11k-firmware/qcn6122-q6-halfrate-timing.py
+@@ -0,0 +1,39 @@
++#!/usr/bin/env python3
++"""Correct the 10 MHz (half rate) SIFS timing in the QCN6122 Q6 firmware.
++
++usage: qcn6122-q6-halfrate-timing.py <dir with q6_fw.*>, edits in place
++
++d00684f8 programs the MAC timing (SIFS, slot, PHY latency) for the 5 GHz radio.
++For 20 MHz the values are computed from the MAC clock, for half rate they are
++constants in clock cycles: 23 us = 7360 cycles at 320 MHz, as on IPQ8074 and
++QCN9074. The MAC clock of the QCN6122 is 240 MHz, which stretches them to
++30.7 us, so ACK and block ACK frames leave almost 8 us late. Use the cycle
++counts for 240 MHz and update the SHA256 of the segment. The image carries no
++signature. The 2.4 GHz radio and 20 MHz operation run separate code.
++"""
++import hashlib, struct, sys
++
++base = sys.argv[1] + '/q6_fw.'
++SEG, VADDR = 16, 0xd0001000
++WORDS = (                                    # address, old, new
++    (0xd0068550, 0x00015000, 0x00007c00),    # 1280 -> 960 cycles (4 us), << 10
++    (0xd0068564, 0x00017300, 0x00015640),    # 7360 -> 5520 cycles (23 us), << 8
++    (0xd0068570, 0x780e580f, 0x780a720f),    # 7360 -> 5520 cycles (23 us)
++)
++
++code = bytearray(open(base + 'b%02d' % SEG, 'rb').read())
++mdt = bytearray(open(base + 'mdt', 'rb').read())
++phoff, = struct.unpack_from('<I', mdt, 28)
++phnum, = struct.unpack_from('<H', mdt, 44)
++seg_hash = phoff + phnum * 32 + 40 + SEG * 32
++
++if mdt[seg_hash:seg_hash + 32] != hashlib.sha256(code).digest():
++    sys.exit('q6_fw: segment hash mismatch')
++for addr, old, new in WORDS:
++    if struct.unpack_from('<I', code, addr - VADDR)[0] != old:
++        sys.exit('q6_fw: unknown firmware version, timing patch does not apply')
++    struct.pack_into('<I', code, addr - VADDR, new)
++
++mdt[seg_hash:seg_hash + 32] = hashlib.sha256(code).digest()
++for name, data in (('b%02d' % SEG, code), ('mdt', mdt), ('b01', mdt[phoff + phnum * 32:])):
++    open(base + name, 'wb').write(data)

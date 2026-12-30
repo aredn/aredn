@@ -135,6 +135,14 @@ commands:
           command: make MAINTARGET=mediatek SUBTARGET=filogic
           no_output_timeout: 2h
 
+  build_qualcommax:
+    description: "Build qualcommax/ipq50xx"
+    steps:
+      - run:
+          name: Build Build qualcommax/ipq50xx
+          command: make MAINTARGET=qualcommax SUBTARGET=ipq50xx
+          no_output_timeout: 2h
+
   compress_and_deploy_nightly:
     description: "Compress and Deploy"
     steps:
@@ -267,6 +275,20 @@ jobs:
           root: /home/aredn/project
           paths:
             - openwrt/bin/targets/mediatek
+            - openwrt/bin/packages/aarch64_cortex-a53
+
+  build_job_qualcommax:
+    resource_class: xlarge
+    docker:
+      - image: arednmesh/builder
+    steps:
+      - attach_workspace:
+          at: /home/aredn/project
+      - build_qualcommax
+      - persist_to_workspace:
+          root: /home/aredn/project
+          paths:
+            - openwrt/bin/targets/qualcommax
             - openwrt/bin/packages/aarch64_cortex-a53
 
   build_nightly_finalize:
@@ -418,6 +440,9 @@ workflows:
       - build_job_mediatek:
           requires:
             - build_nightly_prepare
+      - build_job_qualcommax:
+          requires:
+            - build_nightly_prepare
       - build_nightly_finalize:
           requires:
             - build_job_ath79
@@ -425,6 +450,7 @@ workflows:
             - build_job_x86
             - build_job_ramips_and_morse
             - build_job_mediatek
+            - build_job_qualcommax
       - process_artifacts_nightly:
           requires:
             - build_nightly_finalize
@@ -464,6 +490,9 @@ workflows:
       - build_job_mediatek:
           requires:
             - build_release_prepare
+      - build_job_qualcommax:
+          requires:
+            - build_release_prepare
       - build_release_finalize:
           requires:
             - build_job_ath79
@@ -471,6 +500,7 @@ workflows:
             - build_job_x86
             - build_job_ramips_and_morse
             - build_job_mediatek
+            - build_job_qualcommax
       - process_artifacts_release:
           requires:
             - build_release_finalize
