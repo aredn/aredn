@@ -1,0 +1,174 @@
+--- /dev/null
++++ b/package/kernel/mac80211/patches/ath11k/990-ath11k-5-10mhz-support.patch
+@@ -0,0 +1,160 @@
++Subject: [PATCH] wifi: ath11k: add 5/10 MHz (quarter/half rate) channel support
++
++Same mechanism as the ath10k-ct patches: the debugfs file "chanbw" selects
++the width, wifi-scripts writes it from the uci option "chanbw". With 10 or 5
++the vdev starts and the scan channel list carry the WMI half or quarter rate
++flag, the channel itself stays an HE20 channel. 5 and 10 MHz chandefs from
++cfg80211 set the same flags.
++
++On the QCN6122 10 MHz also needs the two firmware corrections made by the
++ath11k-firmware package. 5 MHz is not tested.
++---
++diff --git a/drivers/net/wireless/ath/ath11k/core.h b/drivers/net/wireless/ath/ath11k/core.h
++--- a/drivers/net/wireless/ath/ath11k/core.h
+++++ b/drivers/net/wireless/ath/ath11k/core.h
++@@ -623,6 +623,7 @@ struct ath11k_dbg_htt_stats {
++ 
++ struct ath11k_debug {
++ 	struct dentry *debugfs_pdev;
+++	u32 chan_bw;
++ 	struct ath11k_dbg_htt_stats htt_stats;
++ 	u32 extd_tx_stats;
++ 	u32 extd_rx_stats;
++diff --git a/drivers/net/wireless/ath/ath11k/debugfs.c b/drivers/net/wireless/ath/ath11k/debugfs.c
++--- a/drivers/net/wireless/ath/ath11k/debugfs.c
+++++ b/drivers/net/wireless/ath/ath11k/debugfs.c
++@@ -1501,6 +1501,8 @@ int ath11k_debugfs_register(struct ath11k *ar)
++ 	debugfs_create_file("fw_dbglog_config", 0600,
++ 			    ar->debug.debugfs_pdev, ar,
++ 			    &fops_fw_dbglog);
+++	debugfs_create_u32("chanbw", 0644,
+++			   ar->debug.debugfs_pdev, &ar->debug.chan_bw);
++ 
++ 	if (ar->hw->wiphy->bands[NL80211_BAND_5GHZ]) {
++ 		debugfs_create_file("dfs_simulate_radar", 0200,
++diff --git a/drivers/net/wireless/ath/ath11k/mac.c b/drivers/net/wireless/ath/ath11k/mac.c
++--- a/drivers/net/wireless/ath/ath11k/mac.c
+++++ b/drivers/net/wireless/ath/ath11k/mac.c
++@@ -194,8 +194,8 @@ static struct ieee80211_rate ath11k_legacy_rates[] = {
++ static const int
++ ath11k_phymodes[NUM_NL80211_BANDS][ATH11K_CHAN_WIDTH_NUM] = {
++ 	[NL80211_BAND_2GHZ] = {
++-			[NL80211_CHAN_WIDTH_5] = MODE_UNKNOWN,
++-			[NL80211_CHAN_WIDTH_10] = MODE_UNKNOWN,
+++			[NL80211_CHAN_WIDTH_5] = MODE_11AX_HE20_2G,
+++			[NL80211_CHAN_WIDTH_10] = MODE_11AX_HE20_2G,
++ 			[NL80211_CHAN_WIDTH_20_NOHT] = MODE_11AX_HE20_2G,
++ 			[NL80211_CHAN_WIDTH_20] = MODE_11AX_HE20_2G,
++ 			[NL80211_CHAN_WIDTH_40] = MODE_11AX_HE40_2G,
++@@ -204,8 +204,8 @@ ath11k_phymodes[NUM_NL80211_BANDS][ATH11K_CHAN_WIDTH_NUM] = {
++ 			[NL80211_CHAN_WIDTH_160] = MODE_UNKNOWN,
++ 	},
++ 	[NL80211_BAND_5GHZ] = {
++-			[NL80211_CHAN_WIDTH_5] = MODE_UNKNOWN,
++-			[NL80211_CHAN_WIDTH_10] = MODE_UNKNOWN,
+++			[NL80211_CHAN_WIDTH_5] = MODE_11AX_HE20,
+++			[NL80211_CHAN_WIDTH_10] = MODE_11AX_HE20,
++ 			[NL80211_CHAN_WIDTH_20_NOHT] = MODE_11AX_HE20,
++ 			[NL80211_CHAN_WIDTH_20] = MODE_11AX_HE20,
++ 			[NL80211_CHAN_WIDTH_40] = MODE_11AX_HE40,
++@@ -214,8 +214,8 @@ ath11k_phymodes[NUM_NL80211_BANDS][ATH11K_CHAN_WIDTH_NUM] = {
++ 			[NL80211_CHAN_WIDTH_80P80] = MODE_11AX_HE80_80,
++ 	},
++ 	[NL80211_BAND_6GHZ] = {
++-			[NL80211_CHAN_WIDTH_5] = MODE_UNKNOWN,
++-			[NL80211_CHAN_WIDTH_10] = MODE_UNKNOWN,
+++			[NL80211_CHAN_WIDTH_5] = MODE_11AX_HE20,
+++			[NL80211_CHAN_WIDTH_10] = MODE_11AX_HE20,
++ 			[NL80211_CHAN_WIDTH_20_NOHT] = MODE_11AX_HE20,
++ 			[NL80211_CHAN_WIDTH_20] = MODE_11AX_HE20,
++ 			[NL80211_CHAN_WIDTH_40] = MODE_11AX_HE40,
++@@ -965,6 +965,20 @@ static int ath11k_mac_monitor_vdev_start(struct ath11k *ar, int vdev_id,
++ 
++ 	arg.channel.passive = !!(chandef->chan->flags & IEEE80211_CHAN_NO_IR);
++ 
+++	arg.channel.half_rate = false;
+++	arg.channel.quarter_rate = false;
+++	if (ar->debug.chan_bw == 5)
+++		arg.channel.quarter_rate = true;
+++	else if (ar->debug.chan_bw == 10)
+++		arg.channel.half_rate = true;
+++	else if (chandef->width == NL80211_CHAN_WIDTH_5) {
+++		arg.channel.quarter_rate = true;
+++		ar->debug.chan_bw = 5;
+++	} else if (chandef->width == NL80211_CHAN_WIDTH_10) {
+++		arg.channel.half_rate = true;
+++		ar->debug.chan_bw = 10;
+++	}
+++
++ 	reinit_completion(&ar->vdev_setup_done);
++ 	reinit_completion(&ar->vdev_delete_done);
++ 
++@@ -7285,6 +7299,20 @@ ath11k_mac_vdev_start_restart(struct ath11k_vif *arvif,
++ 	arg.channel.max_reg_power = chandef->chan->max_reg_power;
++ 	arg.channel.max_antenna_gain = chandef->chan->max_antenna_gain;
++ 
+++	arg.channel.half_rate = false;
+++	arg.channel.quarter_rate = false;
+++	if (ar->debug.chan_bw == 5)
+++		arg.channel.quarter_rate = true;
+++	else if (ar->debug.chan_bw == 10)
+++		arg.channel.half_rate = true;
+++	else if (chandef->width == NL80211_CHAN_WIDTH_5) {
+++		arg.channel.quarter_rate = true;
+++		ar->debug.chan_bw = 5;
+++	} else if (chandef->width == NL80211_CHAN_WIDTH_10) {
+++		arg.channel.half_rate = true;
+++		ar->debug.chan_bw = 10;
+++	}
+++
++ 	arg.pref_tx_streams = ar->num_tx_chains;
++ 	arg.pref_rx_streams = ar->num_rx_chains;
++ 
++@@ -10402,6 +10430,7 @@ static int __ath11k_mac_register(struct ath11k *ar)
++ 	ar->hw->wiphy->max_remain_on_channel_duration = 5000;
++ 
++ 	ar->hw->wiphy->flags |= WIPHY_FLAG_AP_UAPSD;
+++	ar->hw->wiphy->flags |= WIPHY_FLAG_SUPPORTS_5_10_MHZ;
++ 	ar->hw->wiphy->features |= NL80211_FEATURE_AP_MODE_CHAN_WIDTH_CHANGE |
++ 				   NL80211_FEATURE_AP_SCAN;
++ 
++diff --git a/drivers/net/wireless/ath/ath11k/reg.c b/drivers/net/wireless/ath/ath11k/reg.c
++--- a/drivers/net/wireless/ath/ath11k/reg.c
+++++ b/drivers/net/wireless/ath/ath11k/reg.c
++@@ -188,6 +188,10 @@ int ath11k_reg_update_chan_list(struct ath11k *ar, bool wait)
++ 				ch->phy_mode = MODE_11G;
++ 			else
++ 				ch->phy_mode = MODE_11A;
+++			if (ar->debug.chan_bw == 5)
+++				ch->quarter_rate = true;
+++			else if (ar->debug.chan_bw == 10)
+++				ch->half_rate = true;
++ 
++ 			if (channel->band == NL80211_BAND_6GHZ &&
++ 			    cfg80211_channel_is_psc(channel))
++diff --git a/drivers/net/wireless/ath/ath11k/wmi.c b/drivers/net/wireless/ath/ath11k/wmi.c
++--- a/drivers/net/wireless/ath/ath11k/wmi.c
+++++ b/drivers/net/wireless/ath/ath11k/wmi.c
++@@ -916,6 +916,10 @@ static void ath11k_wmi_put_wmi_channel(struct wmi_channel *chan,
++ 		chan->info |= WMI_CHAN_INFO_DFS;
++ 	if (arg->channel.freq2_radar)
++ 		chan->info |= WMI_CHAN_INFO_DFS_FREQ2;
+++	if (arg->channel.half_rate)
+++		chan->info |= WMI_CHAN_INFO_HALF_RATE;
+++	if (arg->channel.quarter_rate)
+++		chan->info |= WMI_CHAN_INFO_QUARTER_RATE;
++ 
++ 	chan->reg_info_1 = FIELD_PREP(WMI_CHAN_REG_INFO1_MAX_PWR,
++ 				      arg->channel.max_power) |
++diff --git a/drivers/net/wireless/ath/ath11k/wmi.h b/drivers/net/wireless/ath/ath11k/wmi.h
++--- a/drivers/net/wireless/ath/ath11k/wmi.h
+++++ b/drivers/net/wireless/ath/ath11k/wmi.h
++@@ -2835,6 +2835,8 @@ struct wmi_channel_arg {
++ 	bool chan_radar;
++ 	bool freq2_radar;
++ 	bool allow_he;
+++	bool half_rate;
+++	bool quarter_rate;
++ 	u32 min_power;
++ 	u32 max_power;
++ 	u32 max_reg_power;
+--- a/package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh
++++ b/package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh
+@@ -113,6 +113,8 @@
+ 			fs.writefile(`/sys/kernel/debug/ieee80211/${phy}/ath9k/chanbw`, `${config.chanbw}`);
+ 		if (fs.access(`/sys/kernel/debug/ieee80211/${phy}/ath10k/chanbw`))
+ 			fs.writefile(`/sys/kernel/debug/ieee80211/${phy}/ath10k/chanbw`, `${config.chanbw}`);
++		if (fs.access(`/sys/kernel/debug/ieee80211/${phy}/ath11k/chanbw`))
++			fs.writefile(`/sys/kernel/debug/ieee80211/${phy}/ath11k/chanbw`, `${config.chanbw}`);
+ 	}
+ }
+ 
