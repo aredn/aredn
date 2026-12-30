@@ -503,25 +503,30 @@ export function getDefaultChannel(wifiIface)
     else if (index(rfbandwidths, 5) !== -1) {
         bw = 5;
     }
+    let mode = "mesh";
+    const modes = getRadioIntf(wifiIface)?.exclude_modes;
+    if (modes && index(modes, "mesh") === -1) {
+        mode = "meshap";
+    }
     for (let i = 0; i < length(rfchannels); i++) {
         const c = rfchannels[i];
         if (c.frequency == 904.5) {
-            return { channel: 5, bandwidth: 1, band: "HaLow" };
+            return { channel: 5, bandwidth: 1, band: "HaLow", mode: mode };
         }
         if (c.frequency == 912) {
-            return { channel: 5, bandwidth: 5, band: "900MHz" };
+            return { channel: 5, bandwidth: 5, band: "900MHz", mode: mode };
         }
         if (c.frequency === 2397) {
-            return { channel: -2, bandwidth: bw, band: "2.4GHz" };
+            return { channel: -2, bandwidth: bw, band: "2.4GHz", mode: mode };
         }
         if (c.frequency === 2412) {
-            return { channel: 1, bandwidth: bw, band: "2.4GHz" };
+            return { channel: 1, bandwidth: bw, band: "2.4GHz", mode: mode };
         }
         if (c.frequency === 3420) {
-            return { channel: 84, bandwidth: bw, band: "3GHz" };
+            return { channel: 84, bandwidth: bw, band: "3GHz", mode: mode };
         }
         if (c.frequency === 5745) {
-            return { channel: 149, bandwidth: bw, band: "5GHz" };
+            return { channel: 149, bandwidth: bw, band: "5GHz", mode: mode };
         }
     }
     return null;
