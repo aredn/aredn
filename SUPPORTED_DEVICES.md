@@ -22,6 +22,7 @@ SXTsq Lite2 | RBSXTsq2nD | 2 | ath79 | mikrotik | mikrotik-sxt-2nd | 64MB | stab
 SXTsq Lite5 | RBSXTsq5nD | 5 | ath79 | mikrotik | mikrotik-sxt-5nd | 64MB | stable | released
 SXTsq 5 High Power | RBSXTsq5HPnD | 5 | ath79 | mikrotik | mikrotik-sxt-5hpnd | 64MB | stable | released
 SXTsq 5 ac | RBSXTsqG-5acD | 5 | ipq40xx | mikrotik | mikrotik_sxtsq-5-ac | 256MB | stable | released
+SXTsq 5 ax | RBSXTsq5AXD | 5 | qualcommax | ipq50xx | mikrotik_sxtsq-5ax | 256MB | stable | nightly (11)
 LHG 2 | RBLHG-2nD | 2 | ath79 | mikrotik | mikrotik-lhg-2nd | 64MB | stable | released
 LHG XL 2 | RBLHG-2nD-XL | 2 | ath79 | mikrotik | mikrotik-lhg-2nd-xl | 64MB | stable | released
 LHG 5 | RBLHG-5nD | 5 | ath79 | mikrotik | mikrotik-lhg-5nd | 64MB | stable | released
@@ -209,5 +210,6 @@ Vultr | x86 | 64 | x86-64-generic-ext4 | 64mb+ | stable | released (5)
  8. There is currently no way to recover if a firmware update fails and it could brick your device.
  9. Devices with AX radios do not support negative channels or channels with less then 20MHz bandwidth.
  10. Devices with SIMO radios only provide half the bandwidth.
+ 11. This AX radio supports 10MHz and 20MHz channels, but not 5MHz channels or ad-hoc mesh mode.
 
 Latest installation instructions are found at: https://docs.arednmesh.org/en/latest/
