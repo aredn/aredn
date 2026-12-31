@@ -505,7 +505,7 @@ export function getDefaultChannel(wifiIface)
     }
     let mode = "mesh";
     const modes = getRadioIntf(wifiIface)?.exclude_modes;
-    if (modes && index(modes, "mesh") === -1) {
+    if (modes && index(modes, "mesh") !== -1) {
         mode = "meshap";
     }
     for (let i = 0; i < length(rfchannels); i++) {
