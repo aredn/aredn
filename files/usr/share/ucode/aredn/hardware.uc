@@ -467,7 +467,7 @@ export function getRfBandwidths(wifiIface)
             push(bw, 20);
         }
     }
-    if (fs.access(`/sys/kernel/debug/ieee80211/${phy}/ath10k`) || fs.access(`/sys/kernel/debug/ieee80211/${phy}/mt76`)) {
+    if (fs.access(`/sys/kernel/debug/ieee80211/${phy}/ath10k`) || fs.access(`/sys/kernel/debug/ieee80211/${phy}/ath11k`) || fs.access(`/sys/kernel/debug/ieee80211/${phy}/mt76`)) {
         const board = getBoard();
         const bands = board.wlan[phy]?.info?.bands;
         if (bands) {
