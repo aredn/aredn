@@ -140,17 +140,13 @@ commands:
           command: make MAINTARGET=ramips SUBTARGET=mt76x8 ALTTARGET=morse6
           no_output_timeout: 2h
 
-  build_mediatek:
-    description: "Build mediatek/filogic"
+  build_mediatek_and_qualcommax:
+    description: "Build mediatek/filogic and qualcommax/ipq50xx"
     steps:
       - run:
           name: Build mediatek/filogic
           command: make MAINTARGET=mediatek SUBTARGET=filogic
           no_output_timeout: 2h
-
-  build_qualcommax:
-    description: "Build qualcommax/ipq50xx"
-    steps:
       - run:
           name: Build Build qualcommax/ipq50xx
           command: make MAINTARGET=qualcommax SUBTARGET=ipq50xx
@@ -301,43 +297,24 @@ jobs:
           paths:
             - workspace-artifacts/ramips_and_morse.tar.bz2
 
-  build_job_mediatek:
+  build_job_mediatek_and_qualcommax:
     resource_class: xlarge
     docker:
       - image: arednmesh/builder
     steps:
       - attach_workspace:
           at: /home/aredn/project
-      - build_mediatek
+      - build_mediatek_and_qualcommax
       - run:
           name: Package mediatek build artifacts
           command: |
             cd /home/aredn/project
             mkdir -p workspace-artifacts
-            tar -cjf workspace-artifacts/mediatek.tar.bz2 openwrt/bin/targets/mediatek openwrt/bin/packages/aarch64_cortex-a53
+            tar -cjf workspace-artifacts/mediatek_and_qualcommax.tar.bz2 openwrt/bin/targets/mediatek openwrt/bin/targets/qualcommax openwrt/bin/packages/aarch64_cortex-a53
       - persist_to_workspace:
           root: /home/aredn/project
           paths:
-            - workspace-artifacts/mediatek.tar.bz2
-
-  build_job_qualcommax:
-    resource_class: xlarge
-    docker:
-      - image: arednmesh/builder
-    steps:
-      - attach_workspace:
-          at: /home/aredn/project
-      - build_qualcommax
-      - run:
-          name: Package qualcommax build artifacts
-          command: |
-            cd /home/aredn/project
-            mkdir -p workspace-artifacts
-            tar -cjf workspace-artifacts/qualcommax.tar.bz2 openwrt/bin/targets/qualcommax openwrt/bin/packages/aarch64_cortex-a53
-      - persist_to_workspace:
-          root: /home/aredn/project
-          paths:
-            - workspace-artifacts/qualcommax.tar.bz2
+            - workspace-artifacts/mediatek_and_qualcommax.tar.bz2
 
   build_nightly_finalize:
     resource_class: small
@@ -487,10 +464,7 @@ workflows:
       - build_job_ramips_and_morse:
           requires:
             - build_nightly_prepare
-      - build_job_mediatek:
-          requires:
-            - build_nightly_prepare
-      - build_job_qualcommax:
+      - build_job_mediatek_and_qualcommax:
           requires:
             - build_nightly_prepare
       - build_nightly_finalize:
@@ -499,8 +473,7 @@ workflows:
             - build_job_ipq40xx
             - build_job_x86
             - build_job_ramips_and_morse
-            - build_job_mediatek
-            - build_job_qualcommax
+            - build_job_mediatek_and_qualcommax
       - process_artifacts_nightly:
           requires:
             - build_nightly_finalize
@@ -537,10 +510,7 @@ workflows:
       - build_job_ramips_and_morse:
           requires:
             - build_release_prepare
-      - build_job_mediatek:
-          requires:
-            - build_release_prepare
-      - build_job_qualcommax:
+      - build_job_mediatek_and_qualcommax:
           requires:
             - build_release_prepare
       - build_release_finalize:
@@ -549,8 +519,7 @@ workflows:
             - build_job_ipq40xx
             - build_job_x86
             - build_job_ramips_and_morse
-            - build_job_mediatek
-            - build_job_qualcommax
+            - build_job_mediatek_and_qualcommax
       - process_artifacts_release:
           requires:
             - build_release_finalize
