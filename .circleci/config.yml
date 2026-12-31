@@ -38,8 +38,7 @@ commands:
             export MY_WORKING_DIRECTORY=`pwd`
             sed -i "s/FW_VERSION=\$(PRIVATE_BUILD_VERSION)-\$(GIT_COMMIT)/FW_VERSION=\$(PRIVATE_BUILD_VERSION)/g" ${MY_WORKING_DIRECTORY}/Makefile
             sed -i "s/NoCall/<< pipeline.parameters.release_version >>/g" ${MY_WORKING_DIRECTORY}/config.mk
-            RELEASE_DIR=$(echo "<< pipeline.parameters.release_version >>" | cut -d. -f1,2 | tr . /)
-            sed -i "s|snapshots|releases/${RELEASE_DIR}/<< pipeline.parameters.release_version >>|g" ${MY_WORKING_DIRECTORY}/config.mk
+            sed -i "s/snapshots/releases\/4\/27\/<< pipeline.parameters.release_version >>/g" ${MY_WORKING_DIRECTORY}/config.mk
             sed -i "s/MAKE_ARGS=-j3/MAKE_ARGS=-j9/g" ${MY_WORKING_DIRECTORY}/config.mk
             sed -i "s/develop/<< pipeline.parameters.release_version >>/g" ${MY_WORKING_DIRECTORY}/feeds.conf
             cat ${MY_WORKING_DIRECTORY}/config.mk
@@ -161,24 +160,13 @@ commands:
           command: scp -P ${SSH_PORT} -o StrictHostKeyChecking=no ~/${CIRCLE_BRANCH}_${ARTIFACTS_FILE} ${SSH_USER}@${SSH_HOST2}:${TARGET_DIR}
 
 ######################################
-# EXECUTORS
-######################################
-executors:
-  builder:
-    docker:
-      - image: arednmesh/builder
-    environment:
-      CURL_OPTIONS: "--speed-limit 10000 --speed-time 60"
-      GIT_HTTP_LOW_SPEED_LIMIT: "10000"
-      GIT_HTTP_LOW_SPEED_TIME: "60"
-
-######################################
 # JOBS
 ######################################
 jobs:
   build_nightly_prepare:
     resource_class: small
-    executor: builder
+    docker:
+      - image: arednmesh/builder
     steps:
       - checkout
       - update_config_mk
@@ -190,7 +178,8 @@ jobs:
 
   build_release_prepare:
     resource_class: small
-    executor: builder
+    docker:
+      - image: arednmesh/builder
     steps:
       - checkout
       - update_release_config_mk
@@ -202,7 +191,8 @@ jobs:
 
   build_job_ath79:
     resource_class: xlarge
-    executor: builder
+    docker:
+      - image: arednmesh/builder
     steps:
       - attach_workspace:
           at: /home/aredn/project
@@ -215,7 +205,8 @@ jobs:
 
   build_job_ipq40xx:
     resource_class: xlarge
-    executor: builder
+    docker:
+      - image: arednmesh/builder
     steps:
       - attach_workspace:
           at: /home/aredn/project
@@ -228,7 +219,8 @@ jobs:
 
   build_job_x86:
     resource_class: xlarge
-    executor: builder
+    docker:
+      - image: arednmesh/builder
     steps:
       - attach_workspace:
           at: /home/aredn/project
@@ -241,7 +233,8 @@ jobs:
 
   build_job_ramips:
     resource_class: xlarge
-    executor: builder
+    docker:
+      - image: arednmesh/builder
     steps:
       - attach_workspace:
           at: /home/aredn/project
@@ -254,7 +247,8 @@ jobs:
 
   build_job_ramips_and_morse:
     resource_class: xlarge
-    executor: builder
+    docker:
+      - image: arednmesh/builder
     steps:
       - attach_workspace:
           at: /home/aredn/project
@@ -267,7 +261,8 @@ jobs:
 
   build_job_mediatek_and_qualcommax:
     resource_class: xlarge
-    executor: builder
+    docker:
+      - image: arednmesh/builder
     steps:
       - attach_workspace:
           at: /home/aredn/project
@@ -281,7 +276,8 @@ jobs:
 
   build_nightly_finalize:
     resource_class: small
-    executor: builder
+    docker:
+      - image: arednmesh/builder
     steps:
       - attach_workspace:
           at: /home/aredn/project
@@ -289,7 +285,8 @@ jobs:
 
   build_release_finalize:
     resource_class: small
-    executor: builder
+    docker:
+      - image: arednmesh/builder
     steps:
       - attach_workspace:
           at: /home/aredn/project
