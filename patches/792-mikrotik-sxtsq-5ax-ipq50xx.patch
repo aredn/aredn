@@ -1,0 +1,414 @@
+diff --git a/target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq5018-mikrotik-sxtsq-5ax.dts b/target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq5018-mikrotik-sxtsq-5ax.dts
+new file mode 100644
+index 0000000000..49767c6b91
+--- /dev/null
++++ b/target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq5018-mikrotik-sxtsq-5ax.dts
+@@ -0,0 +1,222 @@
++// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
++
++/dts-v1/;
++
++/* MikroTik SXTsq 5 ax (RBSXTsq5AXD)
++ *
++ * IPQ5010 (dual-core, 800 MHz), 5 GHz Wi-Fi 6 radio QCN6122, 1x 1 GbE LAN
++ * (internal GE PHY), 256 MB RAM, 128 MB SPI NAND, SPI NOR with
++ * RouterBOOT and its configuration.
++ *
++ * The GPIOs of the LEDs and the reset button are not known yet, so there
++ * are no leds and keys nodes.
++ */
++
++#include "ipq5018.dtsi"
++#include "ipq5018-ess.dtsi"
++#include "ipq5018-qcn6122.dtsi"
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/input/input.h>
++
++/ {
++	model = "MikroTik SXTsq 5 ax (SXTsq-5axD)";
++	compatible = "mikrotik,sxtsq-5ax", "qcom,ipq5018";
++
++	aliases {
++		serial0 = &blsp1_uart1;
++	};
++
++	chosen {
++		bootargs-append = " root=/dev/ubiblock0_0 coherent_pool=2M firmware_class.path=/tmp/ath11k-fw";
++		stdout-path = "serial0:115200n8";
++	};
++
++	/* RouterBOOT passes no memory node either (Chateau pattern): the dtsi
++	 * stub leaves the size at zero, which kills the kernel before any
++	 * console output. 256 MiB per the board. */
++	memory@40000000 {
++		device_type = "memory";
++		reg = <0x0 0x40000000 0x0 0x10000000>;
++	};
++};
++
++&blsp1_uart1 {
++	status = "okay";
++	pinctrl-0 = <&serial_0_pins>;
++	pinctrl-names = "default";
++};
++
++&mdio0 {
++	status = "okay";
++};
++
++&switch {
++	status = "okay";
++
++	switch_mac_mode = <MAC_MODE_SGMII_CHANNEL0>;
++
++	qcom,port_phyinfo {
++		// MAC0 -> internal GE PHY (1 GbE LAN port)
++		port@0 {
++			port_id = <1>;
++			mdiobus = <&mdio0>;
++			phy_address = <7>;
++		};
++	};
++};
++
++&dp1 {
++	status = "okay";
++
++	label = "lan";
++	phy-mode = "sgmii";
++
++	nvmem-cells = <&macaddr_hard 0>;
++	nvmem-cell-names = "mac-address";
++};
++
++&qpic_bam {
++	status = "okay";
++};
++
++&qpic_nand {
++	status = "okay";
++
++	pinctrl-0 = <&qpic_pins>;
++	pinctrl-names = "default";
++
++	nand@0 {
++		compatible = "spi-nand";
++		reg = <0>;
++		nand-ecc-engine = <&qpic_nand>;
++		nand-ecc-strength = <4>;
++		nand-ecc-step-size = <512>;
++		nand-bus-width = <8>;
++
++		partitions {
++			compatible = "fixed-partitions";
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			/* Kernel partition is a yaffs2 filesystem holding the
++			 * bare ARM64 ELF loader+kernel written via yafut;
++			 * RouterBOOT loads it from here. */
++			partition@0 {
++				label = "kernel";
++				reg = <0x0000000 0x0800000>;
++			};
++
++			/* Verified on hardware: this NAND region mirrors RouterBOOT
++			 * (bootp/hard_config read fine by routerbootpart), but the MAC and
++			 * WLAN calibration actually live in the SPI NOR (see blsp1_spi1).
++			 * The mirror stays whole for yafut/RouterBOOT use. */
++			partition@2c0000 {
++				label = "RouterBoot";
++				reg = <0x2c0000 0x80000>;
++			};
++
++			partition@800000 {
++				label = "ubi";
++				reg = <0x0800000 0x7800000>;
++			};
++		};
++	};
++};
++
++&tlmm {
++	serial_0_pins: uart0-state {
++		pins = "gpio20", "gpio21";
++		function = "blsp0_uart0";
++		drive-strength = <8>;
++		bias-disable;
++	};
++
++	qpic_pins: qpic-state {
++		clock-pins {
++			pins = "gpio9";
++			function = "qspi_clk";
++			drive-strength = <8>;
++			bias-disable;
++		};
++
++		cs-pins {
++			pins = "gpio8";
++			function = "qspi_cs";
++			drive-strength = <8>;
++			bias-disable;
++		};
++
++		data-pins {
++			pins = "gpio4", "gpio5", "gpio6", "gpio7";
++			function = "qspi_data";
++			drive-strength = <8>;
++			bias-disable;
++		};
++	};
++};
++
++&blsp1_spi1 {
++	status = "okay";
++
++	flash@0 {
++		reg = <0>;
++		compatible = "jedec,spi-nor";
++		spi-max-frequency = <50000000>;
++
++		partitions {
++			compatible = "fixed-partitions";
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			partition@0 {
++				label = "booter";
++				reg = <0x000000 0x080000>;
++				read-only;
++			};
++
++			/* Contents verified against the NOR dump: hard_config with
++			 * the tag list (base MAC, wlan_data) at 0x210000, soft_config
++			 * at 0x230000. RouterBOOT does not size these for Linux. */
++			hard_config: partition@210000 {
++				label = "hard_config";
++				reg = <0x210000 0x020000>;
++				read-only;
++
++				nvmem-layout {
++					compatible = "mikrotik,routerboot-nvmem";
++
++					macaddr_hard: base-mac-address {
++						#nvmem-cell-cells = <1>;
++					};
++				};
++			};
++
++			soft_config: partition@230000 {
++				label = "soft_config";
++				reg = <0x230000 0x010000>;
++			};
++		};
++	};
++};
++
++&wifi {
++	status = "okay";
++
++	qcom,rproc = <&q6_wcss_pd1>;
++	qcom,ath11k-calibration-variant = "MikroTik-SXTsq5axD";
++	qcom,ath11k-fw-memory-mode = <1>;
++	qcom,bdf-addr = <0x4c400000>;
++};
++
++/* The 5 GHz chains are fed by the external QCN6122; the SoC's
++ * internal 2.4 GHz radio has no RF path on this board. */
++&wifi1 {
++	status = "okay";
++
++	qcom,rproc = <&q6_wcss_pd2>;
++	qcom,userpd-subsys-name = "q6v5_wcss_userpd2";
++	qcom,ath11k-calibration-variant = "MikroTik-SXTsq5axD";
++	qcom,ath11k-fw-memory-mode = <1>;
++	qcom,bdf-addr = <0x4d100000>;
++	qcom,m3-dump-addr = <0x4df00000>;
++};
+diff --git a/target/linux/qualcommax/image/Makefile b/target/linux/qualcommax/image/Makefile
+index c12fc97807..6f7450ab6c 100644
+--- a/target/linux/qualcommax/image/Makefile
++++ b/target/linux/qualcommax/image/Makefile
+@@ -30,6 +30,21 @@ define Device/EmmcImage
+ 	IMAGE/sysupgrade.bin/squashfs := append-rootfs | pad-to 64k | sysupgrade-tar rootfs=$$$$@ | append-metadata
+ endef
+ 
++define Build/mikrotik-lzma-loader
++	# Compress $@ (the file currently travelling through the pipe) rather than
++	# $(IMAGE_KERNEL): the latter picks the wrong, larger image on squashfs
++	# builds. Write via a temporary file because $@ is both source and target.
++	$(MAKE) -C $(TOPDIR)/target/linux/qualcommax/image/mikrotik-lzma-loader \
++		KERNEL_IMAGE="$@" \
++		DTB="$(KERNEL_BUILD_DIR)/image-$(DEVICE_DTS).dtb" \
++		OUTPUT="$@.loader" \
++		BUILD="$@.build" \
++		TARGET_CC="$(TARGET_CC)" \
++		STAGING_DIR_HOST="$(STAGING_DIR_HOST)"
++	mv "$@.loader" "$@"
++	rm -rf "$@.build"
++endef
++
+ define Device/UbiFit
+ 	KERNEL_IN_UBI := 1
+ 	IMAGES += factory.ubi
+diff --git a/target/linux/qualcommax/image/ipq50xx.mk b/target/linux/qualcommax/image/ipq50xx.mk
+index 60348ccea6..d12191af05 100644
+--- a/target/linux/qualcommax/image/ipq50xx.mk
++++ b/target/linux/qualcommax/image/ipq50xx.mk
+@@ -249,3 +249,22 @@ define Device/zyxel_scr50axe
+ 		ipq-wifi-zyxel_scr50axe
+ endef
+ TARGET_DEVICES += zyxel_scr50axe
++
++# RouterBOOT boots a bare ARM64 ELF from the yaffs kernel partition (hence
++# mikrotik-lzma-loader). Install via etherboot (initramfs), then sysupgrade:
++# yafut writes the kernel, UBI takes the rootfs. No ipq-wifi package, the WLAN
++# calibration comes from the RouterBOOT hard_config (60_ath11k_wlan_preload).
++define Device/mikrotik_sxtsq-5ax
++	$(call Device/UbiFit)
++	IMAGES := sysupgrade.bin
++	KERNEL := kernel-bin | mikrotik-lzma-loader
++	KERNEL_INITRAMFS := kernel-bin | mikrotik-lzma-loader
++	DEVICE_VENDOR := MikroTik
++	DEVICE_MODEL := SXTsq 5 ax (SXTsq-5axD)
++	SOC := ipq5018
++	DEVICE_DTS := ipq5018-mikrotik-sxtsq-5ax
++	BLOCKSIZE := 128k
++	PAGESIZE := 2048
++	DEVICE_PACKAGES := ath11k-firmware-ipq5018-qcn6122 yafut
++endef
++TARGET_DEVICES += mikrotik_sxtsq-5ax
+diff --git a/target/linux/qualcommax/ipq50xx/base-files/etc/board.d/02_network b/target/linux/qualcommax/ipq50xx/base-files/etc/board.d/02_network
+index 16aa187ec8..f0a7adef94 100644
+--- a/target/linux/qualcommax/ipq50xx/base-files/etc/board.d/02_network
++++ b/target/linux/qualcommax/ipq50xx/base-files/etc/board.d/02_network
+@@ -7,6 +7,11 @@ ipq50xx_setup_interfaces()
+ {
+ 	local board="$1"
+ 	case $board in
++	mikrotik,sxtsq-5ax)
++		ucidef_set_interfaces_lan_wan "lan" "lan.1"
++		ucidef_set_interface "wifi" device "wlan0" protocol "static"
++		ucidef_set_interface "dtdlink" device "lan.2" protocol "static"
++		;;
+ 	elecom,wrc-x3000gs2|\
+ 	iodata,wn-dax3000gr|\
+ 	linksys,mr5500|\
+diff --git a/target/linux/qualcommax/ipq50xx/base-files/lib/preinit/60_ath11k_wlan_preload b/target/linux/qualcommax/ipq50xx/base-files/lib/preinit/60_ath11k_wlan_preload
+new file mode 100644
+index 0000000000..0f4664f41c
+--- /dev/null
++++ b/target/linux/qualcommax/ipq50xx/base-files/lib/preinit/60_ath11k_wlan_preload
+@@ -0,0 +1,22 @@
++#!/bin/sh
++#
++# The SXTsq 5 ax uses the external QCN6122 for its 5 GHz radio; the
++# RouterBOOT wlan_data record is that chip's BDF. ath11k fetches
++# board.bin and cal-ahb-<dev>.bin before the QMI BDF download -- both
++# mandatory, both exactly 131072 bytes. The files go to /tmp/ath11k-fw
++# (writable in initramfs and installed systems alike) and the
++# firmware_class search path points there (set from the DTS bootargs,
++# re-asserted here as belt-and-suspenders).
++
++do_wlan_preload() {
++	[ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = "mikrotik,sxtsq-5ax" ] || return 0
++	local src="/sys/firmware/mikrotik/hard_config/wlan_data/data_1"
++	[ -e "$src" ] || return 0
++	local d="/tmp/ath11k-fw/ath11k/QCN6122/hw1.0"
++	mkdir -p "$d"
++	cat "$src" > "$d/board.bin"
++	cat "$src" > "$d/cal-ahb-b00a040.wifi.bin"
++	echo /tmp/ath11k-fw > /sys/module/firmware_class/parameters/path 2>/dev/null
++}
++
++boot_hook_add preinit_main do_wlan_preload
+diff --git a/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh b/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh
+index 7fe9728579..bd8f7bcb15 100644
+--- a/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh
++++ b/target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh
+@@ -3,7 +3,7 @@
+ PART_NAME=firmware
+ REQUIRE_IMAGE_METADATA=1
+ 
+-RAMFS_COPY_BIN='dumpimage fw_printenv fw_setenv head seq'
++RAMFS_COPY_BIN='dumpimage fw_printenv fw_setenv head seq yafut'
+ RAMFS_COPY_DATA='/etc/fw_env.config /var/lock/fw_printenv.lock'
+ 
+ xiaomi_initramfs_prepare() {
+@@ -177,8 +177,38 @@ platform_pre_upgrade() {
+ 	esac
+ }
+ 
++# On RouterBOOT NAND devices the kernel is an ELF file inside a yaffs
++# partition rather than a raw image, so it has to be written with yafut.
++# The root filesystem is handled by UBI as usual.
++platform_do_upgrade_mikrotik_nand() {
++	local fw_mtd board_dir
++
++	CI_KERNPART=none
++
++	fw_mtd=$(find_mtd_part kernel)
++	fw_mtd="${fw_mtd/block/}"
++	[ -n "$fw_mtd" ] || return 1
++
++	board_dir=$(tar tf "$1" | grep -m 1 '^sysupgrade-.*/$')
++	board_dir=${board_dir%/}
++	[ -n "$board_dir" ] || return 1
++
++	# Erase the yaffs partition first: yaffs only
++	# frees old blocks after the write, stock firmware fills most of the
++	# 8 MiB partition. A fully erased partition is a valid empty yaffs.
++	mtd erase kernel || return 1
++
++	tar xf "$1" "${board_dir}/kernel" -O | \
++		yafut -d "$fw_mtd" -w -i - -o kernel -m 0755 || return 1
++
++	nand_do_upgrade "$1"
++}
++
+ platform_do_upgrade() {
+ 	case "$(board_name)" in
++	mikrotik,sxtsq-5ax)
++		platform_do_upgrade_mikrotik_nand "$1"
++		;;
+ 	cmcc,mr3000d-ci|\
+ 	cmcc,pz-l8|\
+ 	elecom,wrc-x3000gs2|\
+diff --git a/target/linux/qualcommax/patches-6.12/0995-spi-nand-foresee-fs35nd01g.patch b/target/linux/qualcommax/patches-6.12/0995-spi-nand-foresee-fs35nd01g.patch
+new file mode 100644
+index 0000000000..f8822d74be
+--- /dev/null
++++ b/target/linux/qualcommax/patches-6.12/0995-spi-nand-foresee-fs35nd01g.patch
+@@ -0,0 +1,31 @@
++Subject: [PATCH] spi-nand: add FORESEE FS35ND01G (device ID 0x61)
++
++The MikroTik SXTsq 5 ax (L00G) carries a FORESEE 1 Gb SPI NAND with
++device ID 0x61, which the existing table (0x71/0x72 QSPI variants)
++does not cover. The chip reports itself as unknown and the board
++comes up without NAND.
++
++--- a/drivers/mtd/nand/spi/foresee.c
+++++ b/drivers/mtd/nand/spi/foresee.c
++@@ -91,6 +91,21 @@
++ 		     SPINAND_HAS_QE_BIT,
++ 		     SPINAND_ECCINFO(&f35sqa002g_ooblayout,
++ 				     f35sqa002g_ecc_get_status)),
+++	/*
+++	 * FS35ND01G: 1 Gb part with device ID 0x61 as found on the MikroTik
+++	 * SXTsq 5 ax (L00G); the existing table only covers the 0x71/0x72
+++	 * QSPI variants.
+++	 */
+++	SPINAND_INFO("FS35ND01G",
+++		     SPINAND_ID(SPINAND_READID_METHOD_OPCODE_DUMMY, 0x61, 0x61),
+++		     NAND_MEMORG(1, 2048, 64, 64, 1024, 20, 1, 1, 1),
+++		     NAND_ECCREQ(1, 512),
+++		     SPINAND_INFO_OP_VARIANTS(&read_cache_variants,
+++					      &write_cache_variants,
+++					      &update_cache_variants),
+++		     SPINAND_HAS_QE_BIT,
+++		     SPINAND_ECCINFO(&f35sqa002g_ooblayout,
+++				     f35sqa002g_ecc_get_status)),
++ };
++ 
++ static const struct spinand_manufacturer_ops foresee_spinand_manuf_ops = {
